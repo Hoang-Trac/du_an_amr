@@ -1,0 +1,151 @@
+{
+  "phien_ban": 1,
+  "luoi": {
+    "so_cot": 36,
+    "so_hang": 20,
+    "canh_o_met": 0.75,
+    "goc_toa_do":"duoi_trai"
+
+  },
+  "ke_hang": [
+    {"ma": "K1", "o_goc": [4,4], "rong": 4, "cao": 4},
+    {"ma": "K2", "o_goc": [16,4], "rong": 4, "cao": 4},
+    {"ma": "K3", "o_goc": [10, 4], "rong": 4, "cao": 4},
+    {"ma": "K4", "o_goc": [4, 10], "rong": 4, "cao": 4},
+    {"ma": "K5", "o_goc": [10, 10], "rong": 4, "cao": 4},
+    {"ma": "K6", "o_goc": [16, 10], "rong": 4, "cao": 4}
+  ],
+  "khu_lay_hang": {
+    "canh_o": 1,
+    "cac_diem": [
+      {"ma": "K1-B", "ma_ke": "K1", "canh": "bac", "tam_o": [5.5, 8]},
+      {"ma": "K1-N", "ma_ke": "K1", "canh": "nam", "tam_o": [5.5, 3]},
+      {"ma": "K1-T", "ma_ke": "K1", "canh": "tay", "tam_o": [3, 5.5]},
+      {"ma": "K1-D", "ma_ke": "K1", "canh": "dong", "tam_o": [8, 5.5]},
+      
+      {"ma": "K2-B", "ma_ke": "K2", "canh": "bac", "tam_o": [17.5, 8]},
+      {"ma": "K2-N", "ma_ke": "K2", "canh": "nam", "tam_o": [17.5, 3]},
+      {"ma": "K2-T", "ma_ke": "K2", "canh": "tay", "tam_o": [15, 5.5]},
+      {"ma": "K2-D", "ma_ke": "K2", "canh": "dong", "tam_o": [20, 5.5]},
+
+      {"ma": "K3-B", "ma_ke": "K3", "canh": "bac", "tam_o": [11.5, 8]},
+      {"ma": "K3-N", "ma_ke": "K3", "canh": "nam", "tam_o": [11.5, 3]},
+      {"ma": "K3-T", "ma_ke": "K3", "canh": "tay", "tam_o": [9, 5.5]},
+      {"ma": "K3-D", "ma_ke": "K3", "canh": "dong", "tam_o": [14, 5.5]},
+
+      {"ma": "K4-B", "ma_ke": "K4", "canh": "bac", "tam_o": [5.5, 14]},
+      {"ma": "K4-N", "ma_ke": "K4", "canh": "nam", "tam_o": [5.5, 9]},
+      {"ma": "K4-T", "ma_ke": "K4", "canh": "tay", "tam_o": [3, 11.5]},
+      {"ma": "K4-D", "ma_ke": "K4", "canh": "dong", "tam_o": [8, 11.5]},
+
+      {"ma": "K5-B", "ma_ke": "K5", "canh": "bac", "tam_o": [11.5, 14]},
+      {"ma": "K5-N", "ma_ke": "K5", "canh": "nam", "tam_o": [11.5, 9]},
+      {"ma": "K5-T", "ma_ke": "K5", "canh": "tay", "tam_o": [9, 11.5]},
+      {"ma": "K5-D", "ma_ke": "K5", "canh": "dong", "tam_o": [14, 11.5]},
+
+      {"ma": "K6-B", "ma_ke": "K6", "canh": "bac", "tam_o": [17.5, 14]},
+      {"ma": "K6-N", "ma_ke": "K6", "canh": "nam", "tam_o": [17.5, 9]},
+      {"ma": "K6-T", "ma_ke": "K6", "canh": "tay", "tam_o": [15, 11.5]},
+      {"ma": "K6-D", "ma_ke": "K6", "canh": "dong", "tam_o": [20, 11.5]}
+    ]
+  },
+  "khu_giao_hang": {
+    "kich_thuoc_vung_o": [2, 2],
+    "suc_chua_tram": 1,
+    "cac_tram": [
+      {"ma": "D1", "o_goc_cho": [2, 2],   "o_goc_giao": [2, 0],   "o_goc_ra": [0, 0],   "o_goc_thoat": [0, 4]},
+      {"ma": "D2", "o_goc_cho": [20, 2],  "o_goc_giao": [20, 0],  "o_goc_ra": [22, 0],  "o_goc_thoat": [22, 4]},
+      {"ma": "D3", "o_goc_cho": [2, 16],  "o_goc_giao": [2, 18],  "o_goc_ra": [0, 18],  "o_goc_thoat": [0, 16]},
+      {"ma": "D4", "o_goc_cho": [16, 16], "o_goc_giao": [16, 18], "o_goc_ra": [14, 18], "o_goc_thoat": [12, 18]},
+      {"ma": "D5", "o_goc_cho": [30, 4],  "o_goc_giao": [30, 2],  "o_goc_ra": [30, 0],  "o_goc_thoat": [28, 0]},
+      {"ma": "D6", "o_goc_cho": [30, 14], "o_goc_giao": [30, 16], "o_goc_ra": [30, 18], "o_goc_thoat": [28, 18]}
+    ]
+  },
+  "bai_do": {
+    "be_day_vach_met": 0.045,
+    "cac_cho_do": [
+      {
+        "ma": "P1", "ma_xe": "R1",
+        "o_goc": [35, 6], "rong": 1, "cao": 2,
+        "o_xuat_phat": [35, 7], "o_dung": [35, 6],
+        "o_vao": [34, 6], "o_ra": [34, 7]
+      },
+      {
+        "ma": "P2", "ma_xe": "R2",
+        "o_goc": [35, 8], "rong": 1, "cao": 2,
+        "o_xuat_phat": [35, 9], "o_dung": [35, 8],
+        "o_vao": [34, 8], "o_ra": [34, 9]
+      },
+      {
+        "ma": "P3", "ma_xe": "R3",
+        "o_goc": [35, 10], "rong": 1, "cao": 2,
+        "o_xuat_phat": [35, 11], "o_dung": [35, 10],
+        "o_vao": [34, 10], "o_ra": [34, 11]
+      },
+      {
+        "ma": "P4", "ma_xe": "R4",
+        "o_goc": [35, 12], "rong": 1, "cao": 2,
+        "o_xuat_phat": [35, 13], "o_dung": [35, 12],
+        "o_vao": [34, 12], "o_ra": [34, 13]
+      }
+    ],
+    "cac_vach_ngan": [["P1", "P2"], ["P2", "P3"], ["P3", "P4"]]
+  },
+  "vat_can_co_dinh": [
+    {"ma": "PALLET1", "ten": "Dãy pallet 1", "o_goc": [24, 6], "rong": 6, "cao": 2},
+    {"ma": "PALLET2", "ten": "Dãy pallet 2", "o_goc": [24, 12], "rong": 6, "cao": 2}
+  ],
+  "vat_can_khoi_tao": {
+    "canh_o": 1,
+    "cac_vat_can": [
+      {
+        "ma": "VC1",
+        "ten": "Tủ điện",
+        "vung_ung_vien": [{"o_goc": [0, 6], "rong": 2, "cao": 4}, {"o_goc": [4, 0], "rong": 6, "cao": 2}]
+      },
+      {"ma": "VC2", "ten": "Thùng đồ", "vung_ung_vien": [{"o_goc": [12, 0], "rong": 7, "cao": 2}]},
+      {
+        "ma": "VC3",
+        "ten": "Tủ dụng cụ",
+        "vung_ung_vien": [{"o_goc": [24, 2], "rong": 5, "cao": 1}, {"o_goc": [32, 4], "rong": 4, "cao": 2}]
+      },
+      {
+        "ma": "VC4",
+        "ten": "Hòm phụ tùng",
+        "vung_ung_vien": [{"o_goc": [0, 12], "rong": 2, "cao": 4}, {"o_goc": [4, 18], "rong": 6, "cao": 2}]
+      },
+      {
+        "ma": "VC5",
+        "ten": "Thùng linh kiện",
+        "vung_ung_vien": [{"o_goc": [18, 17], "rong": 6, "cao": 3}]
+      },
+      {
+        "ma": "VC6",
+        "ten": "Máy nén",
+        "vung_ung_vien": [
+          {"o_goc": [24, 17], "rong": 4, "cao": 3},
+          {"o_goc": [29, 15], "rong": 1, "cao": 2},
+          {"o_goc": [33, 14], "rong": 3, "cao": 4}
+        ]
+      }
+    ]
+  },
+  "xe_day": {
+    "so_xe_mac_dinh": 0,
+    "so_xe_toi_da": 4,
+    "canh_o": 1,
+    "van_toc_met_giay": 0.25
+  },
+  "giao_thong": {
+    "quy_tac_mac_dinh": "di_tu_do",
+    "khu_ke": {"o_goc": [2, 2], "rong": 20, "cao": 14, "quy_tac": "bam_phai"},
+    "nut_giao": [
+      {"ma": "NG1", "o_goc": [8, 2], "rong": 2, "cao": 2},
+      {"ma": "NG2", "o_goc": [14, 2], "rong": 2, "cao": 2},
+      {"ma": "NG3", "o_goc": [8, 8], "rong": 2, "cao": 2},
+      {"ma": "NG4", "o_goc": [14, 8], "rong": 2, "cao": 2},
+      {"ma": "NG5", "o_goc": [8, 14], "rong": 2, "cao": 2},
+      {"ma": "NG6", "o_goc": [14, 14], "rong": 2, "cao": 2}
+    ]
+  }
+}
