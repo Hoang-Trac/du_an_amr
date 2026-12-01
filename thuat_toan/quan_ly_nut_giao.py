@@ -41,6 +41,8 @@ def _khoang_cach_hai_doan(a, b, c, d):
 
 
 class QuanLyNutGiao:
+    TAM_XIN_QUYEN_MET = 0.45
+
     def __init__(self, ban_do, bo_chon_q, duong_kinh_met=0.50, khoang_ho_an_toan_met=0.10):
         if (not isfinite(duong_kinh_met) or duong_kinh_met <= 0
                 or not isfinite(khoang_ho_an_toan_met) or khoang_ho_an_toan_met < 0):
@@ -98,7 +100,7 @@ class QuanLyNutGiao:
         dx, dy = luot.huong_vao
         do_doc = _chieu_len_huong(vi_tri_met, luot.diem_cho_met, luot.huong_vao)
         do_ngang = _chieu_len_huong(vi_tri_met, luot.diem_cho_met, (-dy, dx))
-        if not (-1.5 * canh <= do_doc <= canh / 2 and abs(do_ngang) < canh / 2):
+        if not (-self.TAM_XIN_QUYEN_MET <= do_doc <= canh / 2 and abs(do_ngang) < canh / 2):
             return False
         if self._than_cham_nut(luot.ma_nut, vi_tri_met):
             raise ValueError(f"{ma_xe} đã chạm nút trước khi xin quyền.")

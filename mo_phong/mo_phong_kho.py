@@ -437,9 +437,30 @@ class MoPhongKho:
                     # Xe đã vào phần đầu đoạn ra thì tiếp tục đi, kể cả khi lệch khỏi tâm góc.
                     da_toi = (0 <= doc_ra <= do_dai_ra and ngang_ra <= nguong_lech
                               and (doc_vao >= 0 or doc_ra >= nguong_lech))
+                if not da_toi and doc_vao >= 0 and i < self._gioi_han_bam(xe):
+                    moc_ra = self._moc_sau_goc_da_vao(xe, i)
+                    if moc_ra is not None:
+                        xe.chi_so_diem_bam = moc_ra
+                        continue
             if not da_toi:
                 return diem
             xe.chi_so_diem_bam += 1
+        return None
+
+    def _moc_sau_goc_da_vao(self, xe, i):
+        cac_diem = xe.tuyen_duong_met
+        _, doan_bam, goc_sap_toi = self._diem_dieu_khien(xe, cac_diem[i])
+        if goc_sap_toi is None or abs(goc_sap_toi[0] - pi / 2) >= 0.01:
+            return None
+        _, goc, moc_ra = doan_bam
+        dx, dy = moc_ra[0] - goc[0], moc_ra[1] - goc[1]
+        dai = dist(goc, moc_ra)
+        doc, ngang = _chieu_len_doan(xe.vi_tri_met, goc, dx, dy, dai)
+        o_goc = tuple(round(v / self.ban_do.canh_o_met - 0.5) for v in goc)
+        nguong_lech = 0.12 if self.ban_do.quy_tac_tai_o(o_goc) == "bam_phai" else 0.18
+        # Dùng đúng góc mà điểm nhìn trước được phép bám.
+        if nguong_lech <= doc <= dai + 0.10 and ngang <= nguong_lech:
+            return cac_diem.index(goc, i) + 1
         return None
 
     def _gioi_han_bam(self, xe):
@@ -495,6 +516,12 @@ class MoPhongKho:
                     diem_nhin_truoc = tuple(a + ty_le * (b - a) for a, b in zip(cuoi, diem_ra_goc))
         return diem_nhin_truoc, tuyen_tham_chieu, goc_sap_toi
 
+    @staticmethod
+    def _diem_phia_trong_vat_can(vi_tri_xe, diem_cham):
+        # Đi thêm một phần rất nhỏ theo chiều tia để xác định phía bị chiếm của mép ô.
+        x, y = diem_cham
+        return x + (x - vi_tri_xe[0]) * 1e-7, y + (y - vi_tri_xe[1]) * 1e-7
+
     def _tim_lai_tuyen(self, xe, td, diem_can, duoc_phep):
         canh = self.ban_do.canh_o_met
         dau = tuple(floor(v / canh) for v in xe.vi_tri_met)
@@ -504,7 +531,8 @@ class MoPhongKho:
         if not self.dieu_khien._doan_duong_trong(xe.vi_tri_met, tam, diem_can, r, duoc_phep):
             return False
         o_can = set()
-        for x, y in (*diem_can, *td.diem_chan):
+        diem_quy_o = [self._diem_phia_trong_vat_can(xe.vi_tri_met, diem) for diem in diem_can]
+        for x, y in (*diem_quy_o, *td.diem_chan):
             cot, hang = floor(x / canh), floor(y / canh)
             o_can.add((cot, hang))
             for i in range(cot - 1, cot + 2):
@@ -560,7 +588,7 @@ class MoPhongKho:
             dau = cuoi
         return tuple(sorted(diem_chan))
 
-    def _thoat_ket(self, xe, cac_tia, duoc_phep):
+    def _thoat_ket(self, xe, cac_tia, duoc_phep, lenh_dwa):
         ma = xe.ma_xe
         td = self._tien_do[ma]
         if (td.o_dich is None or self.quan_ly_nut.diem_cho(ma) is not None
@@ -583,7 +611,15 @@ class MoPhongKho:
         if td.diem_bat_dau_lui is None:
             diem_chan = self._diem_chan_tuyen(xe, diem_can_dong)
             # Sau khi l?i, ki?m tra l?i ch? ch?n c? d? n? ?? n?m ngo?i ?i?m nh?n tr??c.
-            con_chan = diem_chan or any(dist(cu, moi) < 0.22 for cu in td.diem_chan for moi in diem_can_dong)
+            diem_chan_cu = tuple(diem for diem in diem_can_dong
+                                 if any(dist(cu, diem) < 0.22 for cu in td.diem_chan))
+            con_chan = diem_chan + diem_chan_cu
+            if (td.cho_loi_thong and lenh_dwa["co_quy_dao"]
+                    and lenh_dwa["van_toc_tien_m_s"] > 0.0):
+                td.cho_loi_thong = False
+                td.diem_chan = ()
+                td.luc_bi_chan = None
+                return None
             if not con_chan:
                 td.diem_chan = ()
                 td.cho_loi_thong = False
@@ -598,7 +634,7 @@ class MoPhongKho:
             if td.cho_loi_thong:
                 xe.diem_nham_met = xe.vi_tri_met
                 return 0.0, 0.0
-            td.diem_chan = diem_chan
+            td.diem_chan = tuple(self._diem_phia_trong_vat_can(xe.vi_tri_met, diem) for diem in diem_chan)
             td.diem_bat_dau_lui = xe.vi_tri_met
         r = xe.ban_kinh_met + xe.khoang_ho_an_toan_met
         vi_tri = xe.vi_tri_met
@@ -622,10 +658,9 @@ class MoPhongKho:
         cac_xe = tuple(self.cac_xe.values())
         hop_xe_day = [xe_day.hop() for xe_day in self.cac_xe_day]
         lenh = {}
-        hop_xe_day_du_doan = {}
         for xe in cac_xe:
             ma = xe.ma_xe
-            duoc_phep = self._tao_gioi_han(xe, hop_xe_day_du_doan)
+            duoc_phep = self._tao_gioi_han(xe)
             diem, tuyen_tham_chieu, goc_sap_toi = self._diem_dieu_khien(xe, cac_diem_bam[ma])
             if diem is None:
                 xe.diem_nham_met = None
@@ -647,10 +682,20 @@ class MoPhongKho:
                          and diem == xe.tuyen_duong_met[-1]),
             )
             xe.diem_nham_met = ket_qua["diem_nham_met"]
-            lenh_thoat = self._thoat_ket(xe, cac_tia, duoc_phep) if xe.van_toc_tien_m_s <= 0.025 else None
+            lenh_thoat = self._thoat_ket(xe, cac_tia, duoc_phep, ket_qua) if xe.van_toc_tien_m_s <= 0.025 else None
             if xe.van_toc_tien_m_s > 0.025:
                 self._tien_do[ma].luc_bi_chan = None
             lenh[ma] = lenh_thoat or (ket_qua["van_toc_tien_m_s"], ket_qua["van_toc_quay_rad_s"])
+
+        # Kiem tra than xe day o vi tri hien tai truoc khi thuc thi lenh.
+        for xe in cac_xe:
+            ma = xe.ma_xe
+            v, w = lenh[ma]
+            nguong = (xe.ban_kinh_met + xe.khoang_ho_an_toan_met) ** 2
+            if v and any(_khoang_cach_binh_phuong(xe.du_doan_chuyen_dong(v, w, luc)[0], hop) < nguong - 1e-9
+                         for luc in (self.BUOC_GIAY / 2, self.BUOC_GIAY)
+                         for hop in hop_xe_day):
+                lenh[ma] = (0.0, w)
 
         # Chặn cả hai cung nếu chúng đụng nhau trong cùng nhịp.
         for _ in range(len(cac_xe)):
@@ -689,7 +734,7 @@ class MoPhongKho:
                     xe_day.chieu_di *= -1
                     xe_day.so_nhip_bi_chan = 0
 
-    def _tao_gioi_han(self, xe, hop_xe_day_du_doan):
+    def _tao_gioi_han(self, xe):
         khoang_an_toan = xe.ban_kinh_met + xe.khoang_ho_an_toan_met
         nguong = khoang_an_toan ** 2
         x0, y0 = xe.vi_tri_met
@@ -702,15 +747,11 @@ class MoPhongKho:
                    and _khoang_cach_binh_phuong((x0, y0), hop) <= tam_xet ** 2]
 
         def duoc_phep(diem, luc):
-            if luc not in hop_xe_day_du_doan:
-                hop_xe_day_du_doan[luc] = [xe_day.hop(luc) for xe_day in self.cac_xe_day]
             x, y = diem
             return (khoang_an_toan <= x <= self._rong_met - khoang_an_toan
                     and khoang_an_toan <= y <= self._cao_met - khoang_an_toan
                     and all(_khoang_cach_binh_phuong(diem, hop) >= nguong for hop in hop_gan)
-                    and all(_khoang_cach_binh_phuong(diem, hop) > xe.ban_kinh_met ** 2 for hop in nut_cam)
-                    and all(_khoang_cach_binh_phuong(diem, hop) >= nguong
-                            for hop in hop_xe_day_du_doan[luc]))
+                    and all(_khoang_cach_binh_phuong(diem, hop) > xe.ban_kinh_met ** 2 for hop in nut_cam))
         return duoc_phep
 
     @staticmethod
