@@ -75,6 +75,7 @@ class FuzzyDWA:
         tuyen_tham_chieu gồm các đầu đoạn DWA cần bám. goc_sap_toi gồm
         góc đổi hướng (rad) và khoảng cách dọc tới góc (m).
         """
+        xe.cung_an_toan = []
         if not isfinite(buoc_giay) or buoc_giay <= 0:
             raise ValueError("Bước thời gian phải là số giây dương.")
         if diem_bam_met is None:
@@ -170,6 +171,8 @@ class FuzzyDWA:
                 )
                 if w_bam is not None:
                     diem -= 5.0 * (w - w_bam) ** 2
+                if isfinite(diem):
+                    xe.cung_an_toan.append((diem, v, w))
                 if diem > diem_tot:
                     diem_tot = diem
                     v_tot, w_tot = v, w

@@ -346,8 +346,8 @@ class GiaoDienKho:
                                            for i in range(0, len(trang_thai_tram), 3)))
         for ma, xe in mp.cac_xe.items():
             don = xe.don_hang_hien_tai
-            td = mp._tien_do[ma]
-            if mp.quan_ly_nut.diem_cho(ma) is not None:
+            td = mp.quan_ly_doi_xe._tien_do[ma]
+            if mp.quan_ly_doi_xe.quan_ly_nut.diem_cho(ma) is not None:
                 trang_thai_xe = "Chờ qua nút"
             elif td.diem_bat_dau_lui is not None:
                 trang_thai_xe = "Lùi tránh"
@@ -367,7 +367,7 @@ class GiaoDienKho:
                     "di_giao_hang": "Đi giao",
                     "roi_tram": "Rời trạm",
                 }[xe.trang_thai]
-            elif mp._tien_do[ma].giai_doan == "canh_huong_do":
+            elif mp.quan_ly_doi_xe._tien_do[ma].giai_doan == "canh_huong_do":
                 trang_thai_xe = "Căn hướng đỗ"
             elif xe.chi_so_diem_bam < len(xe.tuyen_duong_met):
                 trang_thai_xe = "Về bãi"
