@@ -6,7 +6,6 @@ from time import perf_counter
 from tkinter import ttk
 
 from mo_phong.don_hang import DonHang
-from mo_phong.lich_su import LichSuMoPhong
 
 
 NEN = "#edf2f8"
@@ -30,7 +29,6 @@ class GiaoDienKho:
         self._tao_mo_phong = tao_mo_phong
         self.gioi_han_giay = gioi_han_giay
         self.mo_phong = tao_mo_phong(so_xe_day, so_xe, so_don)
-        self._lich_su = LichSuMoPhong(self.mo_phong)
         self.mau_theo_xe = {f"R{i}": mau for i, mau in enumerate(MAU_XE, 1)}
         self._vi_tri_xe_truoc = {}
         self._hop_xe_day_truoc = {}
@@ -54,11 +52,8 @@ class GiaoDienKho:
         self.thong_ke = tk.StringVar()
         self.trang_thai = tk.StringVar()
         self.ten_nut = tk.StringVar(value="Tạm dừng")
-        self.thoi_gian = tk.DoubleVar(value=0.0)
-        self.nhan_thoi_gian = tk.StringVar(value="0.0 / 0.0 s")
         self._tao_bo_cuc()
         self._cap_nhat_thong_tin()
-        cua_so.bind("<Destroy>", self._dong_lich_su, add="+")
         cua_so.after(16, self._ve_khung)
 
     def _tao_bo_cuc(self):
@@ -123,18 +118,6 @@ class GiaoDienKho:
         self._chon_lidar.pack(side="left")
         self._chon_lidar.bind("<<ComboboxSelected>>", lambda _: self._ve_dong())
 
-        thoi_gian = tk.Frame(cua_so, bg=TRANG, padx=16, pady=4)
-        thoi_gian.pack(fill="x")
-        tk.Label(thoi_gian, text="Xem lại", bg=TRANG, fg=CHU).pack(side="left", padx=(0, 10))
-        self._thanh_thoi_gian = tk.Scale(
-            thoi_gian, from_=0, to=0, resolution=0.1, orient="horizontal",
-            variable=self.thoi_gian, command=self._keo_thoi_gian,
-            showvalue=False, bg=TRANG, highlightthickness=0)
-        self._thanh_thoi_gian.pack(side="left", fill="x", expand=True)
-        self._thanh_thoi_gian.bind("<ButtonPress-1>", self._dung_de_tua)
-        tk.Label(thoi_gian, textvariable=self.nhan_thoi_gian, bg=TRANG,
-                 fg=CHU_PHU, width=20, anchor="e").pack(side="right")
-
         than = tk.Frame(cua_so, bg=NEN, padx=12, pady=12)
         than.pack(fill="both", expand=True)
         than.columnconfigure(0, weight=1)
@@ -190,29 +173,6 @@ class GiaoDienKho:
         self._bang_don.configure(yscrollcommand=thanh_cuon.set)
         self._bang_don.pack(side="left", fill="both", expand=True)
 
-    def _dong_lich_su(self, su_kien):
-        if su_kien.widget is self.cua_so:
-            self._lich_su.dong()
-
-    def _dung_de_tua(self, su_kien=None):
-        self.dang_chay = False
-        if self._hen is not None:
-            self.cua_so.after_cancel(self._hen)
-            self._hen = None
-        self._cap_nhat_thong_tin()
-        self._ve_dong()
-
-    def _keo_thoi_gian(self, gia_tri):
-        giay = float(gia_tri)
-        if abs(giay - self.mo_phong.luc_giay) < self.mo_phong.BUOC_GIAY / 2:
-            return
-        self._dung_de_tua()
-        self.mo_phong = self._lich_su.tua(giay)
-        self._vi_tri_xe_truoc.clear()
-        self._hop_xe_day_truoc.clear()
-        self._cap_nhat_thong_tin()
-        self._ve_dong()
-
     def _doi_trang_thai(self):
         if self.mo_phong.da_xong or self.mo_phong.luc_giay >= self.gioi_han_giay:
             self._chay_lai()
@@ -252,8 +212,6 @@ class GiaoDienKho:
         self._so_don_ban_dau = so_don
         self.so_don.set(str(so_don))
         self.mo_phong = mp
-        self._lich_su.dong()
-        self._lich_su = LichSuMoPhong(mp)
         self._vi_tri_xe_truoc.clear()
         self._hop_xe_day_truoc.clear()
         self._bang_don.delete(*self._bang_don.get_children())
@@ -276,7 +234,7 @@ class GiaoDienKho:
         self._vi_tri_xe_truoc = {ma: (xe.vi_tri_met, xe.huong_rad)
                                 for ma, xe in self.mo_phong.cac_xe.items()}
         self._hop_xe_day_truoc = {xd.ma: xd.hop() for xd in self.mo_phong.cac_xe_day}
-        self.mo_phong = self._lich_su.tien(self.mo_phong)
+        self.mo_phong.cap_nhat()
         self._luc_ve = perf_counter()
         self._cap_nhat_thong_tin()
         if self.mo_phong.da_xong or self.mo_phong.luc_giay >= self.gioi_han_giay:
@@ -317,9 +275,7 @@ class GiaoDienKho:
         except ValueError as loi:
             self.thong_tin_o.set(str(loi))
             return
-        self._lich_su.ghi(self.mo_phong)
         self.thong_tin_o.set(f"{'Đã đặt' if da_dat else 'Đã bỏ'} vật cản ở ô {o}.")
-        self._cap_nhat_thong_tin()
         self._ve_dong()
 
     def _re_ban_do(self, su_kien):
@@ -360,15 +316,11 @@ class GiaoDienKho:
             i += 1
         don = DonHang(f"DH{i}", diem, tram, mp.luc_giay)
         mp.them_don(don)
-        self._lich_su.ghi(mp)
         self.thong_tin_o.set(f"Đã thêm {don.ma_don} · {diem} → {tram}.")
         self._cap_nhat_thong_tin()
 
     def _cap_nhat_thong_tin(self):
         mp = self.mo_phong
-        self._thanh_thoi_gian.configure(to=self._lich_su.luc_cuoi)
-        self.thoi_gian.set(mp.luc_giay)
-        self.nhan_thoi_gian.set(f"{mp.luc_giay:.1f} / {self._lich_su.luc_cuoi:.1f} s")
         self.thong_ke.set(f"Đã giao {mp.so_don_da_giao} / {len(mp.cac_don)} đơn    ·    {mp.luc_giay:.1f} s")
         if mp.da_xong:
             tinh_trang, nut = "Các xe đã về bãi", "Chạy lại"
@@ -394,12 +346,8 @@ class GiaoDienKho:
                                            for i in range(0, len(trang_thai_tram), 3)))
         for ma, xe in mp.cac_xe.items():
             don = xe.don_hang_hien_tai
-            td = mp._tien_do[ma]
-            if td.cho_nhuong_o:
-                trang_thai_xe = "Nhường vị trí chờ"
-            elif td.giai_doan == "cho_diem_lay":
-                trang_thai_xe = "Chờ quyền vào lấy"
-            elif mp.quan_ly_nut.diem_cho(ma) is not None:
+            td = mp.quan_ly_doi_xe._tien_do[ma]
+            if mp.quan_ly_doi_xe.quan_ly_nut.diem_cho(ma) is not None:
                 trang_thai_xe = "Chờ qua nút"
             elif td.diem_bat_dau_lui is not None:
                 trang_thai_xe = "Lùi tránh"
@@ -407,23 +355,19 @@ class GiaoDienKho:
                 trang_thai_xe = "Chờ lối thông"
             elif td.giai_doan == "roi_tram":
                 trang_thai_xe = "Rời trạm"
-            elif td.giai_doan == "den_o_cho_tram":
-                trang_thai_xe = "Đến ô chờ trạm"
             elif td.giai_doan == "cho_tram":
                 trang_thai_xe = "Chờ trạm giao"
             elif td.giai_doan == "lay":
                 trang_thai_xe = "Đang lấy hàng"
             elif td.giai_doan == "giao":
                 trang_thai_xe = "Đang giao hàng"
-            elif td.giai_doan == "den_cho_lay":
-                trang_thai_xe = "Đến điểm chờ lấy"
             elif don is not None:
                 trang_thai_xe = {
                     "di_lay_hang": "Đi lấy",
                     "di_giao_hang": "Đi giao",
                     "roi_tram": "Rời trạm",
                 }[xe.trang_thai]
-            elif mp._tien_do[ma].giai_doan == "canh_huong_do":
+            elif mp.quan_ly_doi_xe._tien_do[ma].giai_doan == "canh_huong_do":
                 trang_thai_xe = "Căn hướng đỗ"
             elif xe.chi_so_diem_bam < len(xe.tuyen_duong_met):
                 trang_thai_xe = "Về bãi"
@@ -432,9 +376,6 @@ class GiaoDienKho:
             ma_don = f" · {don.ma_don}" if don is not None else ""
             self._the_xe[ma].set(f"{trang_thai_xe}{ma_don}   {xe.van_toc_tien_m_s:.2f} m/s")
 
-        for ma in self._hang_don_da_ve.keys() - mp.cac_don.keys():
-            self._bang_don.delete(ma)
-            del self._hang_don_da_ve[ma]
         for ma, don in mp.cac_don.items():
             trang_thai_don = TRANG_THAI_DON[don.trang_thai] if don.luc_tao_giay <= mp.luc_giay else "Chưa tạo"
             hang = (ma, f"{don.ma_diem_lay} → {don.ma_tram_giao}", don.ma_xe or "—", trang_thai_don)
@@ -491,10 +432,6 @@ class GiaoDienKho:
 
         for nut in b.giao_thong["nut_giao"]:
             self._ve_hop(hop_o(nut), "#dce9ff", "#9bb8e8", "map", nut["ma"], "#385888", 8)
-        for cac_o_cho in b.o_cho_theo_tram.values():
-            for cot, hang in cac_o_cho:
-                self._ve_hop((cot * o, hang * o, (cot + 1) * o, (hang + 1) * o),
-                             "#e8f4ec", "#b8d5c1", "map")
         for ke in b.ke_hang:
             self._ve_hop(hop_o(ke), "#afbed0", "#8fa1b7", "map", ke["ma"])
         for vat_can in b.vat_can_co_dinh + b.vat_can_da_dat:
