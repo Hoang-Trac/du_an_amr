@@ -355,6 +355,12 @@ class GiaoDienKho:
                 trang_thai_xe = "Chờ lối thông"
             elif td.giai_doan == "roi_tram":
                 trang_thai_xe = "Rời trạm"
+            elif td.giai_doan == "den_cho_lay":
+                trang_thai_xe = "Đến ô chờ lấy"
+            elif td.giai_doan == "cho_diem_lay":
+                trang_thai_xe = "Chờ điểm lấy"
+            elif td.giai_doan == "den_o_cho_tram":
+                trang_thai_xe = "Đến ô chờ giao"
             elif td.giai_doan == "cho_tram":
                 trang_thai_xe = "Chờ trạm giao"
             elif td.giai_doan == "lay":

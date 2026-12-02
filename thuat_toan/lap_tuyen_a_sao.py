@@ -49,6 +49,9 @@ class LapTuyenASao:
             self._o_cho_theo_tram[ma] = _cac_o_trong_vung(tram["o_goc_cho"], rong, cao)
             self._o_ra_theo_tram[ma] = _cac_o_trong_vung(tram["o_goc_ra"], rong, cao)
 
+    def cac_o_cho_tram(self, ma_tram):
+        return tuple(sorted(self._o_cho_theo_tram[ma_tram]))
+
     def tim_duong(self, o_bat_dau, o_dich, o_cam_them=()):
         """Trả về tuyến và quãng đường theo mét. Trả None nếu tuyến bị chặn."""
         dau, dich = tuple(o_bat_dau), tuple(o_dich)

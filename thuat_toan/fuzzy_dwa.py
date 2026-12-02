@@ -153,6 +153,9 @@ class FuzzyDWA:
             cac_moc.append(buoc_giay)
             cac_moc.sort()
 
+        x, y = xe.vi_tri_met
+        goc_toi_diem_bam = atan2(diem_bam_met[1] - y, diem_bam_met[0] - x) - xe.huong_rad
+        lech_huong = atan2(sin(goc_toi_diem_bam), cos(goc_toi_diem_bam))
         w_bam = self._toc_quay_bam_thang(xe, cac_doan, goc_sap_toi, khoang_den_diem, khoang_truoc)
         cac_mau_quay = _lay_mau(w_thap, w_cao, 9)
         if w_bam is not None:
@@ -169,6 +172,10 @@ class FuzzyDWA:
                     xe, diem_bam_met, diem_can, nguong + du_phong_lidar_met, v, w,
                     khoang_den_diem, cac_moc, tam_duoc_phep, cac_doan,
                 )
+                if abs(lech_huong) < pi / 2:
+                    # Chấm góc quay tích lũy để cung vòng dài không được lợi khi góc gập qua pi.
+                    lech_cuoi = abs(lech_huong - w * cac_moc[-1])
+                    diem -= 0.85 * max(0.0, lech_cuoi - pi / 2)
                 if w_bam is not None:
                     diem -= 5.0 * (w - w_bam) ** 2
                 if isfinite(diem):
