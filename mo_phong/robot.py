@@ -1,17 +1,12 @@
 """Trạng thái và chuyển động của từng robot trong kho."""
 
-from random import Random
 from math import atan2, cos, dist, isfinite, sin
-
-from thuat_toan.fuzzy_dwa import FuzzyDWA
 
 
 class Robot:
     def __init__(self, ma_xe, vi_tri_met, huong_rad=0.0,
-                 duong_kinh_met=0.50, khoang_ho_an_toan_met=0.10, *, lidar=None):
+                 duong_kinh_met=0.50, khoang_ho_an_toan_met=0.10):
         self.ma_xe = ma_xe
-        self.lidar = lidar
-        self.dieu_khien = FuzzyDWA()
         self.vi_tri_met = tuple(vi_tri_met)
         self.vi_tri_truoc_met = self.vi_tri_met
         self.diem_nham_met = None
@@ -27,75 +22,6 @@ class Robot:
         self.don_hang_hien_tai = None
         self.dang_mang_hang = False
         self.trang_thai = "cho_don"
-
-    def quet_lidar(self, cac_xe=(), cac_hop_bo_sung_met=()):
-        return self.lidar.quet(self, cac_xe, cac_hop_bo_sung_met)
-
-    def tinh_lenh_di_chuyen(self, diem, cac_tia, buoc_giay, *, duoc_phep,
-                           tuyen_tham_chieu, goc_sap_toi, vao_bai):
-        return self.dieu_khien.dieu_khien(
-            self, diem, cac_tia, buoc_giay, tam_duoc_phep=duoc_phep,
-            du_phong_lidar_met=0.0, bam_tuyen=True,
-            tuyen_tham_chieu=tuyen_tham_chieu, goc_sap_toi=goc_sap_toi,
-            vao_bai=vao_bai,
-        )
-
-    def khoi_tao_lien_lac(self, hat_giong):
-        self.bo_tham = Random(f"{hat_giong}-{self.ma_xe}")
-        self.phien_gap = {}
-        self.cung_an_toan = []
-
-    def de_xuat(self, lenh):
-        # Các vị trí cách nhau 0,1 giây, cùng mốc thời gian cho cả hai xe.
-        return tuple(self.du_doan_chuyen_dong(*lenh, i / 10)[0] for i in range(1, 21))
-
-    def nhan_de_xuat(self, ban, cung, cung_ban, nhip):
-        ma = ban.ma_xe
-        if dist(self.vi_tri_met, ban.vi_tri_met) > 2.5:
-            self.phien_gap.pop(ma, None)
-            return
-        if ma not in self.phien_gap and self.cung_xung_dot(cung, cung_ban):
-            self.phien_gap[ma] = (nhip + self.bo_tham.randint(1, 4), 0)
-        return self.phien_gap.get(ma)
-
-    @staticmethod
-    def cung_xung_dot(cung, cung_ban):
-        return any(dist(a, b) < 0.60 for a, b in zip(cung, cung_ban))
-
-    def xet_luot(self, ma_ban, phien_ban, nhip):
-        """Tự xác định vai trò từ bộ đếm riêng và bộ đếm xe kia gửi."""
-        phien = self.phien_gap.get(ma_ban)
-        if phien is None or phien_ban is None:
-            return None
-        han, lan = phien
-        han_ban, _ = phien_ban
-        if nhip < min(han, han_ban):
-            return "cho"
-        if han == han_ban and lan == 0:
-            self.phien_gap[ma_ban] = (han + self.bo_tham.randint(1, 4), 1)
-            return "cho"
-        if (han, self.ma_xe) > (han_ban, ma_ban):
-            return "nhuong"
-        return "giu"
-
-    def chot_lenh_thuong_luong(self, lenh, cung, vai_tro, cung_can_tranh):
-        if "cho" in vai_tro:
-            return 0.0, lenh[1]
-        if any(self.cung_xung_dot(cung, ban) for ban in cung_can_tranh):
-            return self.chon_cung_tra_loi(lenh, cung_can_tranh)
-        return lenh
-
-    def kiem_tra_lenh_thuong_luong(self, lenh, ma_ban, cung_ban):
-        if ma_ban in self.phien_gap and self.cung_xung_dot(self.de_xuat(lenh), cung_ban):
-            return 0.0, lenh[1]
-        return lenh
-
-    def chon_cung_tra_loi(self, lenh, cac_cung_ban):
-        for _, v, w in sorted(self.cung_an_toan, key=lambda mau: -mau[0]):
-            cung = self.de_xuat((v, w))
-            if all(all(dist(a, b) >= 0.60 for a, b in zip(cung, khac)) for khac in cac_cung_ban):
-                return v, w
-        return 0.0, lenh[1]
 
     def dat_tuyen_duong(self, cac_diem_met):
         self.tuyen_duong_met = [tuple(diem) for diem in cac_diem_met]
