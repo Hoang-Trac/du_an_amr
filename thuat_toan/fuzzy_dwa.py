@@ -66,7 +66,8 @@ class FuzzyDWA:
                 + xa * self.TOC_DO_TOI_DA_M_S)
 
     def dieu_khien(self, xe, diem_bam_met, cac_tia, buoc_giay, *, tam_duoc_phep=None,
-                  du_phong_lidar_met=0.005, bam_tuyen=False, tuyen_tham_chieu=(), goc_sap_toi=None, vao_bai=False):
+                  du_phong_lidar_met=0.005, bam_tuyen=False, tuyen_tham_chieu=(), goc_sap_toi=None,
+                  vao_bai=False, nguong_den_diem_met=None, khoang_dung_truoc_diem_met=0.07):
         """Trả lệnh cho một nhịp. Điểm bám và tia LiDAR cùng dùng đơn vị mét.
 
         Mô phỏng có thể truyền tam_duoc_phep(vi_tri_met, luc_du_doan_giay) để
@@ -76,6 +77,12 @@ class FuzzyDWA:
         """
         if not isfinite(buoc_giay) or buoc_giay <= 0:
             raise ValueError("Bước thời gian phải là số giây dương.")
+        if nguong_den_diem_met is None:
+            nguong_den_diem_met = self.NGUONG_DEN_DIEM_MET
+        if not isfinite(nguong_den_diem_met) or nguong_den_diem_met <= 0:
+            raise ValueError("Ngưỡng đến điểm phải là số mét dương.")
+        if not isfinite(khoang_dung_truoc_diem_met) or khoang_dung_truoc_diem_met < 0:
+            raise ValueError("Khoảng dừng trước điểm phải là số mét không âm.")
         if diem_bam_met is None:
             self._cac_diem_ne.pop(xe.ma_xe, None)
             return self._lenh(0.0, 0.0, 0.0, inf, True)
@@ -103,7 +110,7 @@ class FuzzyDWA:
             # Tính quãng hãm sớm trước điểm dừng hoặc góc rẽ.
             toc_ham = 0.70
             tre = toc_ham * buoc_giay
-            khoang_ham = max(0.0, khoang_den_diem - 0.07)
+            khoang_ham = max(0.0, khoang_den_diem - khoang_dung_truoc_diem_met)
             gioi_han_khi_den = sqrt(tre * tre + 2 * toc_ham * khoang_ham) - tre
             if goc_sap_toi is not None and not dang_ne:
                 goc_rad, khoang_den_goc = goc_sap_toi
@@ -137,7 +144,7 @@ class FuzzyDWA:
         w_thap = max(-self.TOC_DO_QUAY_TOI_DA_RAD_S, xe.van_toc_quay_rad_s - buoc_quay)
         w_cao = min(self.TOC_DO_QUAY_TOI_DA_RAD_S, xe.van_toc_quay_rad_s + buoc_quay)
         w_dung = _gioi_han(0.0, w_thap, w_cao)
-        if khoang_den_diem <= self.NGUONG_DEN_DIEM_MET and v_thap == 0:
+        if khoang_den_diem <= nguong_den_diem_met and v_thap == 0:
             return self._lenh(0.0, w_dung, gioi_han_fuzzy, khoang_truoc, True, diem_bam_met)
 
         diem_tot = -inf

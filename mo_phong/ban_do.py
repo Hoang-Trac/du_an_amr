@@ -38,6 +38,7 @@ class BanDoKho:
                     raise ValueError(f'Nút {nut["ma"]} bị chắn hoặc đè lên nút khác.')
                 self._nut_theo_o[o] = nut["ma"]
 
+        self.o_cho_theo_tram = self._tao_o_cho_tram()
         self._o_can_chua = self._tao_o_can_chua()
         self.cac_vach_ngan_met = self._tao_vach_ngan()
         self.dat_vat_can_khoi_tao(hat_giong)
@@ -141,8 +142,10 @@ class BanDoKho:
 
         rong, cao = self.khu_giao_hang["kich_thuoc_vung_o"]
         for tram in self.khu_giao_hang["cac_tram"]:
-            for ten in ("o_goc_cho", "o_goc_giao", "o_goc_ra", "o_goc_thoat"):
+            for ten in ("o_goc_giao", "o_goc_ra", "o_goc_thoat"):
                 cac_o.update(self._hinh_chu_nhat(tram[ten], rong, cao))
+        for cac_o_cho in self.o_cho_theo_tram.values():
+            cac_o.update(cac_o_cho)
 
         for cho in self.bai_do["cac_cho_do"]:
             cac_o.update(self._o_trong_vung(cho))
@@ -152,6 +155,34 @@ class BanDoKho:
                     raise ValueError(f'{ten} của {cho["ma"]} nằm ngoài bản đồ.')
                 cac_o.add(o)
         return cac_o
+
+    def _tao_o_cho_tram(self):
+        rong, cao = self.khu_giao_hang["kich_thuoc_vung_o"]
+        cac_o_bao_ve = set()
+        for tram in self.khu_giao_hang["cac_tram"]:
+            for ten in ("o_goc_giao", "o_goc_ra", "o_goc_thoat"):
+                cac_o_bao_ve.update(self._hinh_chu_nhat(tram[ten], rong, cao))
+
+        o_cho_theo_tram = {}
+        cac_o_cho_da_chon = set()
+        for tram in self.khu_giao_hang["cac_tram"]:
+            x, y = tram["o_goc_giao"]
+            cac_o_ke = (
+                {(cot, hang) for cot in range(x, x + rong) for hang in (y - 1, y + cao)}
+                | {(cot, hang) for hang in range(y, y + cao) for cot in (x - 1, x + rong)}
+            )
+            cac_o_cho = {
+                o for o in cac_o_ke
+                if self.trong_ban_do(o)
+                and o not in cac_o_bao_ve
+                and o not in cac_o_cho_da_chon
+                and o not in self._o_chan_co_dinh
+                and o not in self._nut_theo_o
+                and self.quy_tac_tai_o(o) != "bam_phai"
+            }
+            o_cho_theo_tram[tram["ma"]] = cac_o_cho
+            cac_o_cho_da_chon.update(cac_o_cho)
+        return o_cho_theo_tram
 
     def _hop_met(self, vung):
         x, y = vung["o_goc"]

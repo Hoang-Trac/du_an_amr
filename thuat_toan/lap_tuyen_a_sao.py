@@ -39,15 +39,17 @@ class LapTuyenASao:
             self._buoc_bai_do.add((tuple(bai["o_xuat_phat"]), tuple(bai["o_ra"])))
 
         self._tram_theo_o = {}
-        self._o_cho_theo_tram = {}
+        self._o_cho_theo_tram = ban_do.o_cho_theo_tram
         self._o_ra_theo_tram = {}
         rong, cao = ban_do.khu_giao_hang["kich_thuoc_vung_o"]
         for tram in ban_do.khu_giao_hang["cac_tram"]:
             ma = tram["ma"]
             for o in _cac_o_trong_vung(tram["o_goc_giao"], rong, cao):
                 self._tram_theo_o[o] = ma
-            self._o_cho_theo_tram[ma] = _cac_o_trong_vung(tram["o_goc_cho"], rong, cao)
             self._o_ra_theo_tram[ma] = _cac_o_trong_vung(tram["o_goc_ra"], rong, cao)
+
+    def cac_o_cho_tram(self, ma_tram):
+        return tuple(sorted(self._o_cho_theo_tram[ma_tram]))
 
     def tim_duong(self, o_bat_dau, o_dich, o_cam_them=()):
         """Trả về tuyến và quãng đường theo mét. Trả None nếu tuyến bị chặn."""
@@ -135,9 +137,8 @@ class LapTuyenASao:
         return True
 
     def _dung_lan(self, dau, tiep_theo):
-        # Cho xe nối trực tiếp từ ô kề tới tâm của điểm lấy đang phục vụ.
-        if dau in self._o_sat_tam_lay or tiep_theo in self._o_sat_tam_lay:
-            return True
+        # Đoạn nối tâm lấy cũng phải cùng chiều làn: vào từ phía sau,
+        # ra phía trước, tránh hai xe dùng chung cửa theo hai hướng đối đầu.
         if (self.ban_do.quy_tac_tai_o(dau) != "bam_phai"
                 and self.ban_do.quy_tac_tai_o(tiep_theo) != "bam_phai"):
             return True

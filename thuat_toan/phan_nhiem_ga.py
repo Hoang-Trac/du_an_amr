@@ -101,10 +101,19 @@ class PhanNhiemGA:
             if don.ma_diem_lay not in diem_lay or don.ma_tram_giao not in tram_giao:
                 raise ValueError(f"Điểm lấy hoặc trạm giao của {don.ma_don} không tồn tại.")
             tram = tram_giao[don.ma_tram_giao]
+            o_giao = tuple(tram["o_goc_giao"])
+            cac_o_cho = []
+            for o_cho in self.lap_tuyen.cac_o_cho_tram(don.ma_tram_giao):
+                tuyen_cho = self.lap_tuyen.tim_duong(diem_lay[don.ma_diem_lay], o_cho)
+                if tuyen_cho is not None and self.lap_tuyen.tim_duong(o_cho, o_giao) is not None:
+                    cac_o_cho.append((tuyen_cho["quang_duong_met"], o_cho))
+            if not cac_o_cho:
+                raise ValueError(f"Trạm {don.ma_tram_giao} không có ô chờ tới được.")
+            _, o_cho = min(cac_o_cho)
             diem_theo_don[don.ma_don] = (
                 diem_lay[don.ma_diem_lay],
-                tuple(tram["o_goc_cho"]),
-                tuple(tram["o_goc_giao"]),
+                o_cho,
+                o_giao,
                 tuple(tram["o_goc_thoat"]),
             )
 

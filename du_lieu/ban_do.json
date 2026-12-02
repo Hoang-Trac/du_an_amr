@@ -53,12 +53,12 @@
     "kich_thuoc_vung_o": [2, 2],
     "suc_chua_tram": 1,
     "cac_tram": [
-      {"ma": "D1", "o_goc_cho": [2, 2],   "o_goc_giao": [2, 0],   "o_goc_ra": [0, 0],   "o_goc_thoat": [0, 4]},
-      {"ma": "D2", "o_goc_cho": [20, 2],  "o_goc_giao": [20, 0],  "o_goc_ra": [22, 0],  "o_goc_thoat": [22, 4]},
-      {"ma": "D3", "o_goc_cho": [2, 16],  "o_goc_giao": [2, 18],  "o_goc_ra": [0, 18],  "o_goc_thoat": [0, 16]},
-      {"ma": "D4", "o_goc_cho": [16, 16], "o_goc_giao": [16, 18], "o_goc_ra": [14, 18], "o_goc_thoat": [12, 18]},
-      {"ma": "D5", "o_goc_cho": [30, 4],  "o_goc_giao": [30, 2],  "o_goc_ra": [30, 0],  "o_goc_thoat": [28, 0]},
-      {"ma": "D6", "o_goc_cho": [30, 14], "o_goc_giao": [30, 16], "o_goc_ra": [30, 18], "o_goc_thoat": [28, 18]}
+      {"ma": "D1", "o_goc_giao": [2, 0],   "o_goc_ra": [0, 0],   "o_goc_thoat": [0, 4]},
+      {"ma": "D2", "o_goc_giao": [20, 0],  "o_goc_ra": [22, 0],  "o_goc_thoat": [22, 4]},
+      {"ma": "D3", "o_goc_giao": [2, 18],  "o_goc_ra": [0, 18],  "o_goc_thoat": [0, 16]},
+      {"ma": "D4", "o_goc_giao": [16, 18], "o_goc_ra": [14, 18], "o_goc_thoat": [12, 18]},
+      {"ma": "D5", "o_goc_giao": [30, 2],  "o_goc_ra": [30, 0],  "o_goc_thoat": [28, 0]},
+      {"ma": "D6", "o_goc_giao": [30, 16], "o_goc_ra": [30, 18], "o_goc_thoat": [28, 18]}
     ]
   },
   "bai_do": {
