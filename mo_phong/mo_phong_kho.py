@@ -247,7 +247,7 @@ class MoPhongKho:
                 vai = xe.xet_luot(ban.ma_xe, phien_ban, self._so_nhip)
                 vai_tro[xe.ma_xe].append(vai)
                 if vai == "nhuong":
-                    cung_can_tranh[xe.ma_xe].append(cung[ban.ma_xe])
+                    cung_can_tranh[xe.ma_xe].append((ban.ma_xe, cung[ban.ma_xe]))
 
         for xe in cac_xe:
             ma = xe.ma_xe
@@ -291,8 +291,14 @@ class MoPhongKho:
                          and diem == xe.tuyen_duong_met[-1]),
             )
             xe.diem_nham_met = ket_qua["diem_nham_met"]
-            lenh_thoat = self._thoat_ket(xe, cac_tia, duoc_phep, ket_qua) if xe.van_toc_tien_m_s <= 0.025 else None
-            if xe.van_toc_tien_m_s > 0.025:
+            dang_nhuong = any(
+                abs(self.cac_xe[ma_ban].van_toc_tien_m_s) > 0.025
+                for ma_ban in xe.huong_giu_cho
+            )
+            lenh_thoat = None
+            if xe.van_toc_tien_m_s <= 0.025 and not dang_nhuong:
+                lenh_thoat = self._thoat_ket(xe, cac_tia, duoc_phep, ket_qua)
+            else:
                 td.luc_bi_chan = None
             if lenh_thoat is not None:
                 xe.cung_an_toan = []

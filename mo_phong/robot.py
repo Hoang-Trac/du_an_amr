@@ -43,6 +43,7 @@ class Robot:
     def khoi_tao_lien_lac(self, hat_giong):
         self.bo_tham = Random(f"{hat_giong}-{self.ma_xe}")
         self.phien_gap = {}
+        self.huong_giu_cho = {}
         self.cung_an_toan = []
 
     def de_xuat(self, lenh):
@@ -53,6 +54,7 @@ class Robot:
         ma = ban.ma_xe
         if dist(self.vi_tri_met, ban.vi_tri_met) > 2.5:
             self.phien_gap.pop(ma, None)
+            self.huong_giu_cho.pop(ma, None)
             return
         if ma not in self.phien_gap and self.cung_xung_dot(cung, cung_ban):
             self.phien_gap[ma] = (nhip + self.bo_tham.randint(1, 4), 0)
@@ -78,9 +80,42 @@ class Robot:
             return "nhuong"
         return "giu"
 
+    def nen_giu_cho(self, ma_ban, cung, cung_ban):
+        # Trục nối hai xe lúc bắt đầu nhường dùng để nhận ra khi xe bạn đã qua.
+        x, y = self.vi_tri_met
+        bx, by = cung_ban[0]
+        dx, dy = bx - x, by - y
+        vx, vy = cung_ban[-1][0] - bx, cung_ban[-1][1] - by
+        if any(dist(self.vi_tri_met, p) < 0.60 for p in cung_ban):
+            return False
+        if dist(cung_ban[0], cung_ban[-1]) <= self.khoang_ho_an_toan_met / 2:
+            return False
+        if ma_ban in self.huong_giu_cho:
+            hx, hy = self.huong_giu_cho[ma_ban]
+            return dx * hx + dy * hy > 0
+
+        if dx * vx + dy * vy >= 0 or dx * cos(self.huong_rad) + dy * sin(self.huong_rad) <= 0:
+            return False
+        ax, ay = cung[-1][0] - x, cung[-1][1] - y
+        # Tích có hướng cho độ lệch ngang nhân với độ dài trục nối hai xe.
+        lech_xe = dx * ay - dy * ax
+        lech_ban = dx * vy - dy * vx
+        nguong = self.khoang_ho_an_toan_met * dist(self.vi_tri_met, cung_ban[0])
+        if lech_xe * lech_ban <= 0 or abs(lech_xe) <= nguong or abs(lech_ban) <= abs(lech_xe) + nguong:
+            return False
+        self.huong_giu_cho[ma_ban] = (dx, dy)
+        return True
+
     def chot_lenh_thuong_luong(self, lenh, cung, vai_tro, cung_can_tranh):
         if "cho" in vai_tro:
+            self.huong_giu_cho.clear()
             return 0.0, lenh[1]
+        if len(cung_can_tranh) == 1 and lenh[0] >= 0:
+            ma_ban, cung_ban = cung_can_tranh[0]
+            if self.nen_giu_cho(ma_ban, cung, cung_ban):
+                return 0.0, lenh[1]
+        self.huong_giu_cho.clear()
+        cung_can_tranh = [ban for _, ban in cung_can_tranh]
         if any(self.cung_xung_dot(cung, ban) for ban in cung_can_tranh):
             return self.chon_cung_tra_loi(lenh, cung_can_tranh)
         return lenh

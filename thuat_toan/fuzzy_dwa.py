@@ -49,8 +49,6 @@ class FuzzyDWA:
     BUOC_DU_DOAN_GIAY = 0.10
     SO_BUOC_DU_DOAN = 20
     NGUONG_DEN_DIEM_MET = 0.10
-    NGUONG_DUNG_LIDAR_MET = 0.60
-    BUOC_CHON_DIEM_NHAP_TUYEN_MET = 0.05
 
     def __init__(self):
         self._cac_diem_ne = {}
@@ -68,17 +66,24 @@ class FuzzyDWA:
                 + xa * self.TOC_DO_TOI_DA_M_S)
 
     def dieu_khien(self, xe, diem_bam_met, cac_tia, buoc_giay, *, tam_duoc_phep=None,
-                  du_phong_lidar_met=0.005, bam_tuyen=False, tuyen_tham_chieu=(), goc_sap_toi=None, vao_bai=False):
+                  du_phong_lidar_met=0.005, bam_tuyen=False, tuyen_tham_chieu=(), goc_sap_toi=None,
+                  vao_bai=False, nguong_den_diem_met=None, khoang_dung_truoc_diem_met=0.07):
         """Trả lệnh cho một nhịp. Điểm bám và tia LiDAR cùng dùng đơn vị mét.
 
         Mô phỏng có thể truyền tam_duoc_phep(vi_tri_met, luc_du_doan_giay) để
-        giữ xe trước vạch và kiểm tra biên của bản đồ.
+        giữ xe trước vạch hoặc kiểm tra vị trí dự kiến của xe đẩy.
         tuyen_tham_chieu gồm các đầu đoạn DWA cần bám. goc_sap_toi gồm
         góc đổi hướng (rad) và khoảng cách dọc tới góc (m).
         """
         xe.cung_an_toan = []
         if not isfinite(buoc_giay) or buoc_giay <= 0:
             raise ValueError("Bước thời gian phải là số giây dương.")
+        if nguong_den_diem_met is None:
+            nguong_den_diem_met = self.NGUONG_DEN_DIEM_MET
+        if not isfinite(nguong_den_diem_met) or nguong_den_diem_met <= 0:
+            raise ValueError("Ngưỡng đến điểm phải là số mét dương.")
+        if not isfinite(khoang_dung_truoc_diem_met) or khoang_dung_truoc_diem_met < 0:
+            raise ValueError("Khoảng dừng trước điểm phải là số mét không âm.")
         if diem_bam_met is None:
             self._cac_diem_ne.pop(xe.ma_xe, None)
             return self._lenh(0.0, 0.0, 0.0, inf, True)
@@ -106,7 +111,7 @@ class FuzzyDWA:
             # Tính quãng hãm sớm trước điểm dừng hoặc góc rẽ.
             toc_ham = 0.70
             tre = toc_ham * buoc_giay
-            khoang_ham = max(0.0, khoang_den_diem - 0.07)
+            khoang_ham = max(0.0, khoang_den_diem - khoang_dung_truoc_diem_met)
             gioi_han_khi_den = sqrt(tre * tre + 2 * toc_ham * khoang_ham) - tre
             if goc_sap_toi is not None and not dang_ne:
                 goc_rad, khoang_den_goc = goc_sap_toi
@@ -123,10 +128,9 @@ class FuzzyDWA:
             lech_ngang = ((y - y0) * dx - (x - x0) * dy) * ty_le
             khoang_con = ((x0 + dx - x) * dx + (y0 + dy - y) * dy) * ty_le
             if abs(lech_ngang) <= 0.25 and khoang_con >= 1.05:
-                # Giảm tốc theo độ lệch giữa đầu xe và hướng tới điểm bám.
-                goc_toi_diem_bam = atan2(diem_bam_met[1] - y, diem_bam_met[0] - x)
-                cos_lech_huong = max(0.0, cos(goc_toi_diem_bam - xe.huong_rad))
-                toc_do_theo_huong = self.TOC_DO_TOI_DA_M_S * cos_lech_huong ** 2
+                # Sau góc, quay về hướng đoạn mới rồi mới tăng tốc tiến.
+                cos_lech_huong = cos(atan2(dy, dx) - xe.huong_rad)
+                toc_do_theo_huong = self.TOC_DO_TOI_DA_M_S * max(0.0, cos_lech_huong) ** 2
                 gioi_han_khi_den = min(gioi_han_khi_den, toc_do_theo_huong)
 
             # Khi vao doan cuoi, giam toc de canh huong ve dung tam dich.
@@ -137,14 +141,11 @@ class FuzzyDWA:
 
         v_cao = max(v_thap, min(toc_do_cu + self.TANG_TOC_M_S2 * buoc_giay,
                                gioi_han_fuzzy, gioi_han_khi_den))
-        can_gan = self._vat_can_sat_huong_di(xe, diem_bam_met, diem_can, nguong)
-        if can_gan:
-            v_thap = 0.0
         buoc_quay = self.GIA_TOC_QUAY_RAD_S2 * buoc_giay
         w_thap = max(-self.TOC_DO_QUAY_TOI_DA_RAD_S, xe.van_toc_quay_rad_s - buoc_quay)
         w_cao = min(self.TOC_DO_QUAY_TOI_DA_RAD_S, xe.van_toc_quay_rad_s + buoc_quay)
         w_dung = _gioi_han(0.0, w_thap, w_cao)
-        if khoang_den_diem <= self.NGUONG_DEN_DIEM_MET and v_thap == 0:
+        if khoang_den_diem <= nguong_den_diem_met and v_thap == 0:
             return self._lenh(0.0, w_dung, gioi_han_fuzzy, khoang_truoc, True, diem_bam_met)
 
         diem_tot = -inf
@@ -154,9 +155,6 @@ class FuzzyDWA:
             cac_moc.append(buoc_giay)
             cac_moc.sort()
 
-        x, y = xe.vi_tri_met
-        goc_toi_diem_bam = atan2(diem_bam_met[1] - y, diem_bam_met[0] - x) - xe.huong_rad
-        lech_huong = atan2(sin(goc_toi_diem_bam), cos(goc_toi_diem_bam))
         w_bam = self._toc_quay_bam_thang(xe, cac_doan, goc_sap_toi, khoang_den_diem, khoang_truoc)
         cac_mau_quay = _lay_mau(w_thap, w_cao, 9)
         if w_bam is not None:
@@ -165,18 +163,10 @@ class FuzzyDWA:
                 cac_mau_quay.append(w_bam)
         for v in _lay_mau(v_thap, v_cao, 5):
             for w in cac_mau_quay:
-                if v > 0 and can_gan:
-                    diem_sau, _ = xe.du_doan_chuyen_dong(v, w, buoc_giay)
-                    if any(dist(diem_sau, diem) < khoang - 1e-9 for diem, khoang in can_gan):
-                        continue
                 diem = self._cham_quy_dao(
                     xe, diem_bam_met, diem_can, nguong + du_phong_lidar_met, v, w,
                     khoang_den_diem, cac_moc, tam_duoc_phep, cac_doan,
                 )
-                if abs(lech_huong) < pi / 2:
-                    # Chấm góc quay tích lũy để cung vòng dài không được lợi khi góc gập qua pi.
-                    lech_cuoi = abs(lech_huong - w * cac_moc[-1])
-                    diem -= 0.85 * max(0.0, lech_cuoi - pi / 2)
                 if w_bam is not None:
                     diem -= 5.0 * (w - w_bam) ** 2
                 if isfinite(diem):
@@ -253,19 +243,6 @@ class FuzzyDWA:
             x, y = xe.vi_tri_met
             doc_con = (cuoi[0] - x) * dx + (cuoi[1] - y) * dy
             lech_phai = (x - cuoi[0]) * dy - (y - cuoi[1]) * dx
-            # Nhập lại tuyến gần xe khi nối thẳng tới điểm nhìn trước cắt mép vật cản.
-            if (tam_duoc_phep is not None and doc_con > 0.20
-                    and abs(lech_phai) > self.NGUONG_DEN_DIEM_MET
-                    and not self._doan_duong_trong((x, y), dich, (), nguong, tam_duoc_phep)):
-                doc_dich = (dich[0] - x) * dx + (dich[1] - y) * dy
-                gioi_han = max(0.0, min(doc_dich, doc_con))
-                buoc_chon = self.BUOC_CHON_DIEM_NHAP_TUYEN_MET
-                so_buoc = int(gioi_han / buoc_chon)
-                for i in range(so_buoc, -1, -1):
-                    tien = i * buoc_chon
-                    muc = (x - lech_phai * dy + tien * dx, y + lech_phai * dx + tien * dy)
-                    if self._doan_duong_trong((x, y), muc, diem_can, nguong, tam_duoc_phep):
-                        return muc
             if doc_con > 0.8 and any(
                 -0.25 < (u-x)*dx + (v-y)*dy < min(2.2, doc_con)
                 and abs((u-cuoi[0])*dy - (v-cuoi[1])*dx) < nguong - 0.02
@@ -327,26 +304,6 @@ class FuzzyDWA:
             if any(dist(diem, can) < nguong for can in diem_can):
                 return False
         return True
-
-    def _vat_can_sat_huong_di(self, xe, dich, diem_can, nguong):
-        x, y = xe.vi_tri_met
-        dx, dy = dich[0] - x, dich[1] - y
-        dai = dist(xe.vi_tri_met, dich)
-        if dai <= self.NGUONG_DEN_DIEM_MET:
-            return ()
-        dx, dy = dx / dai, dy / dai
-        cac_diem_gan = []
-        for u, v in diem_can:
-            px, py = u - x, v - y
-            khoang = dist((x, y), (u, v))
-            if khoang >= self.NGUONG_DUNG_LIDAR_MET:
-                continue
-            if px * cos(xe.huong_rad) + py * sin(xe.huong_rad) < khoang * cos(pi / 6):
-                continue
-            doc = _gioi_han(px * dx + py * dy, 0.0, dai)
-            if dist((px, py), (dx * doc, dy * doc)) < nguong:
-                cac_diem_gan.append(((u, v), khoang))
-        return cac_diem_gan
 
     def _du_lieu_lidar(self, xe, cac_tia):
         x, y = xe.vi_tri_met
