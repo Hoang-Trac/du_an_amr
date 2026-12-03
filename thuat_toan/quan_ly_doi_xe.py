@@ -338,7 +338,10 @@ class QuanLyDoiXe:
                 or any(_khoang_cach_binh_phuong(xe.vi_tri_met, hop) <= xe.ban_kinh_met ** 2
                        for hop in self._hop_nut.values())):
             return False
-        dau = tuple(floor(v / self.ban_do.canh_o_met) for v in xe.vi_tri_met)
+        dau = None
+        if td.giai_doan == "den_o_cho_tram":
+            # Tuyến mới nối từ vị trí hiện tại khi xe bỏ chặng đi tới ô chờ.
+            dau = tuple(floor(v / self.ban_do.canh_o_met) for v in xe.vi_tri_met)
         self._dat_tuyen(xe, self._tram_giao[ma_tram]["o_goc_giao"], "vao_tram", o_bat_dau=dau)
         hang.pop(0)
         self._giu_tram[ma_tram] = ma

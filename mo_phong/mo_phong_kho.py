@@ -42,6 +42,7 @@ class XeDay:
 
 class MoPhongKho:
     BUOC_GIAY = 0.10
+    CHO_TRUOC_KHI_TIM_LAI_GIAY = 3.0
 
     def __init__(self, ban_do, bo_chon_q, so_xe_day=None, hat_giong=7, so_xe=4):
         self.ban_do = ban_do
@@ -180,7 +181,8 @@ class MoPhongKho:
             return None
         if td.luc_bi_chan is None:
             td.luc_bi_chan = self.luc_giay
-        can_cho = self.luc_giay - td.luc_bi_chan < 1.5 or self.luc_giay < td.luc_thu_lai
+        can_cho = (self.luc_giay - td.luc_bi_chan < self.CHO_TRUOC_KHI_TIM_LAI_GIAY
+                   or self.luc_giay < td.luc_thu_lai)
         if td.diem_bat_dau_lui is None and can_cho and not td.cho_loi_thong:
             return None
         diem_can, _ = xe.dieu_khien._du_lieu_lidar(xe, cac_tia)

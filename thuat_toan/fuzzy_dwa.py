@@ -252,6 +252,14 @@ class FuzzyDWA:
             x, y = xe.vi_tri_met
             doc_con = (cuoi[0] - x) * dx + (cuoi[1] - y) * dy
             lech_phai = (x - cuoi[0]) * dy - (y - cuoi[1]) * dx
+            # Nhập lại tuyến gần xe khi nối thẳng tới điểm nhìn trước cắt mép vật cản.
+            if (tam_duoc_phep is not None and doc_con > 0.20
+                    and abs(lech_phai) > self.NGUONG_DEN_DIEM_MET
+                    and not self._doan_duong_trong((x, y), dich, (), nguong, tam_duoc_phep)):
+                for tien in (0.15, 0.08, 0.0):
+                    muc = (x - lech_phai * dy + tien * dx, y + lech_phai * dx + tien * dy)
+                    if self._doan_duong_trong((x, y), muc, diem_can, nguong, tam_duoc_phep):
+                        return muc
             if doc_con > 0.8 and any(
                 -0.25 < (u-x)*dx + (v-y)*dy < min(2.2, doc_con)
                 and abs((u-cuoi[0])*dy - (v-cuoi[1])*dx) < nguong - 0.02
