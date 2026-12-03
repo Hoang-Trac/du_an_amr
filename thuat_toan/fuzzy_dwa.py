@@ -50,6 +50,7 @@ class FuzzyDWA:
     SO_BUOC_DU_DOAN = 20
     NGUONG_DEN_DIEM_MET = 0.10
     NGUONG_DUNG_LIDAR_MET = 0.60
+    BUOC_CHON_DIEM_NHAP_TUYEN_MET = 0.05
 
     def __init__(self):
         self._cac_diem_ne = {}
@@ -256,7 +257,12 @@ class FuzzyDWA:
             if (tam_duoc_phep is not None and doc_con > 0.20
                     and abs(lech_phai) > self.NGUONG_DEN_DIEM_MET
                     and not self._doan_duong_trong((x, y), dich, (), nguong, tam_duoc_phep)):
-                for tien in (0.15, 0.08, 0.0):
+                doc_dich = (dich[0] - x) * dx + (dich[1] - y) * dy
+                gioi_han = max(0.0, min(doc_dich, doc_con))
+                buoc_chon = self.BUOC_CHON_DIEM_NHAP_TUYEN_MET
+                so_buoc = int(gioi_han / buoc_chon)
+                for i in range(so_buoc, -1, -1):
+                    tien = i * buoc_chon
                     muc = (x - lech_phai * dy + tien * dx, y + lech_phai * dx + tien * dy)
                     if self._doan_duong_trong((x, y), muc, diem_can, nguong, tam_duoc_phep):
                         return muc

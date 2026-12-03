@@ -255,7 +255,7 @@ class QuanLyDoiXe:
                 (ceil(x) + 1) * canh, (ceil(y) + 1) * canh)
 
     def _chon_o_cho_lay(self, xe, diem, dau=None):
-        """Dừng trước vùng lấy, đủ quãng hãm và không nằm trong nút giao."""
+        """Chọn ô chờ lấy hàng ở ngoài khu kệ."""
         dau = self._tien_do[xe.ma_xe].o_hien_tai if dau is None else dau
         cac_cho_khac = [td.o_cho_lay for td in self._tien_do.values()
                         if td.o_cho_lay is not None]
@@ -284,6 +284,7 @@ class QuanLyDoiXe:
                 tam = self.ban_do.tam_o_sang_met(o)
                 dai = dist(tam, tam_lay)
                 if (not 1.5 <= dai <= 6.0 or not self.ban_do.o_duoc_dat_vat_can(o)
+                        or self.ban_do.quy_tac_tai_o(o) == "bam_phai"
                         or o in self._o_loi_ra_lay[diem]):
                     continue
                 if (_khoang_cach_binh_phuong(tam, hop) < (r + 0.1) ** 2
@@ -392,8 +393,6 @@ class QuanLyDoiXe:
     def _bat_dau_ve_bai(self, xe):
         ma = xe.ma_xe
         if xe.don_hang_hien_tai is not None or self.lich_theo_xe[ma]:
-            return False
-        if any(td.giai_doan in ("ve_bai", "canh_huong_do") for td in self._tien_do.values()):
             return False
         if self._dang_o_bai(ma, self._tien_do[ma].o_hien_tai):
             return False
