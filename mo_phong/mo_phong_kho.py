@@ -1,6 +1,6 @@
 """Vòng mô phỏng kho và phối hợp các bộ điều khiển AMR."""
 
-from itertools import combinations
+from itertools import combinations, product
 from math import cos, dist, floor, sin
 from pathlib import Path
 from random import Random
@@ -43,9 +43,11 @@ class XeDay:
 class MoPhongKho:
     BUOC_GIAY = 0.10
     CHO_TRUOC_KHI_TIM_LAI_GIAY = 3.0
+    KHOANG_TIEN_TOI_THIEU_MET = 0.10
 
-    def __init__(self, ban_do, bo_chon_q, so_xe_day=None, hat_giong=7, so_xe=4):
+    def __init__(self, ban_do, bo_chon_q, so_xe_day=None, hat_giong=7, so_xe=4, *, hat_giong_don=None):
         self.ban_do = ban_do
+        self._ngau_nhien_don = Random(hat_giong_don)
         self.cac_xe = {}
         self.cac_tia_theo_xe = {}
         self._so_nhip = 0
@@ -66,11 +68,11 @@ class MoPhongKho:
         self.cac_xe_day = self._tao_xe_day(so_xe_day, Random(hat_giong))
 
     @classmethod
-    def doc_du_lieu(cls, thu_muc=None, so_xe_day=None, hat_giong=7, so_xe=4):
+    def doc_du_lieu(cls, thu_muc=None, so_xe_day=None, hat_giong=7, so_xe=4, *, hat_giong_don=None):
         thu_muc = Path(thu_muc) if thu_muc is not None else Path(__file__).resolve().parents[1] / "du_lieu"
         ban_do = BanDoKho.doc_tu_json(thu_muc / "ban_do.json", hat_giong)
         bo_chon_q = ChonXeTheoQ.doc(thu_muc / "bang_q.json", hat_giong, hoc=True)
-        return cls(ban_do, bo_chon_q, so_xe_day, hat_giong, so_xe)
+        return cls(ban_do, bo_chon_q, so_xe_day, hat_giong, so_xe, hat_giong_don=hat_giong_don)
 
     @property
     def cac_don(self):
@@ -90,6 +92,31 @@ class MoPhongKho:
 
     def them_don(self, don):
         self.quan_ly_doi_xe.them_don(don)
+
+    def them_cac_don_ngau_nhien(self, so_don=1, *, luc_tao_giay=None):
+        """Tạo đơn từ bản đồ, ưu tiên các cặp lấy–giao chưa có trong lượt."""
+        cac_cap = list(product(
+            (diem["ma"] for diem in self.ban_do.khu_lay_hang["cac_diem"]),
+            (tram["ma"] for tram in self.ban_do.khu_giao_hang["cac_tram"]),
+        ))
+        cac_cap_da_co = {(don.ma_diem_lay, don.ma_tram_giao) for don in self.cac_don.values()}
+        cac_cap_moi = [cap for cap in cac_cap if cap not in cac_cap_da_co]
+        so_cap_moi = min(so_don, len(cac_cap_moi))
+        cac_cap_chon = self._ngau_nhien_don.sample(cac_cap_moi, so_cap_moi)
+        if so_cap_moi < so_don:
+            cac_cap_chon.extend(self._ngau_nhien_don.choices(cac_cap, k=so_don - so_cap_moi))
+
+        luc_tao = self.luc_giay if luc_tao_giay is None else luc_tao_giay
+        cac_don_moi = []
+        chi_so = len(self.cac_don) + 1
+        for diem, tram in cac_cap_chon:
+            while f"DH{chi_so}" in self.cac_don:
+                chi_so += 1
+            don = DonHang(f"DH{chi_so}", diem, tram, luc_tao)
+            self.them_don(don)
+            cac_don_moi.append(don)
+            chi_so += 1
+        return cac_don_moi
 
     def xe_giu_tram(self, ma_tram):
         return self.quan_ly_doi_xe.xe_giu_tram(ma_tram)
@@ -128,12 +155,8 @@ class MoPhongKho:
 
     def _tim_lai_tuyen(self, xe, td, diem_can, duoc_phep):
         canh = self.ban_do.canh_o_met
-        dau = tuple(floor(v / canh) for v in xe.vi_tri_met)
-        tam = self.ban_do.tam_o_sang_met(dau)
+        o_xe = tuple(floor(v / canh) for v in xe.vi_tri_met)
         r = xe.ban_kinh_met + xe.khoang_ho_an_toan_met
-        # Chỉ dùng các điểm vật cản từ lần quét LiDAR của xe.
-        if not xe.dieu_khien._doan_duong_trong(xe.vi_tri_met, tam, diem_can, r, duoc_phep):
-            return False
         o_can = set()
         diem_quy_o = [self._diem_phia_trong_vat_can(xe.vi_tri_met, diem) for diem in diem_can]
         for x, y in (*diem_quy_o, *td.diem_chan):
@@ -144,8 +167,26 @@ class MoPhongKho:
                     o = i, j
                     if dist((x, y), self.ban_do.tam_o_sang_met(o)) < r:
                         o_can.add(o)
-        o_can.discard(dau)
-        return self.quan_ly_doi_xe.tim_lai_tuyen(xe, dau, o_can)
+        o_can.discard(o_xe)
+        cot_xe, hang_xe = o_xe
+        cac_o_ke = [(cot_xe + dc, hang_xe + dh) for dc, dh in ((1, 0), (-1, 0), (0, 1), (0, -1))]
+        ban_do = self.ban_do
+        cac_o_ke.sort(key=lambda o: dist(xe.vi_tri_met, ban_do.tam_o_sang_met(o)))
+        for dau in (o_xe, *cac_o_ke):
+            if dau in o_can or not ban_do.o_di_duoc(dau):
+                continue
+            tam = ban_do.tam_o_sang_met(dau)
+            if not xe.dieu_khien._doan_duong_trong(xe.vi_tri_met, tam, diem_can, r, duoc_phep):
+                continue
+            if dau != o_xe:
+                # Chỉ nối sang ô kế bên nếu bước đó hợp luật làn và cửa trạm.
+                noi = self.quan_ly_doi_xe.lap_tuyen.tim_duong(o_xe, dau, o_cam_them=o_can)
+                if noi is None or noi["cac_o"] != [o_xe, dau]:
+                    continue
+            da_doi_tuyen = self.quan_ly_doi_xe.tim_lai_tuyen(xe, dau, o_can)
+            if dau == o_xe or da_doi_tuyen:
+                return da_doi_tuyen
+        return False
 
     def _diem_chan_tuyen(self, xe, diem_can):
         """L?y c?c ?i?m LiDAR n?m trong h?nh lang 1,8 m d?c tuy?n s?p ?i."""
@@ -153,14 +194,26 @@ class MoPhongKho:
         tam_xet = 1.8
         ban_kinh = xe.ban_kinh_met + xe.khoang_ho_an_toan_met
         diem_chan = set()
+        canh = self.ban_do.canh_o_met
+        o_xe = tuple(floor(v / canh) for v in dau)
+        cac_diem_va_o = []
+        for diem in diem_can:
+            diem_trong_o = self._diem_phia_trong_vat_can(xe.vi_tri_met, diem)
+            o = tuple(floor(v / canh) for v in diem_trong_o)
+            cac_diem_va_o.append((diem, o))
+
         for cuoi in xe.tuyen_duong_met[xe.chi_so_diem_bam:]:
             dai = dist(dau, cuoi)
             if dai < 1e-8:
                 continue
             dx, dy = cuoi[0] - dau[0], cuoi[1] - dau[1]
-            for diem in diem_can:
+            o_cuoi = tuple(floor(v / canh) for v in cuoi)
+            for diem, o in cac_diem_va_o:
                 doc, ngang = _chieu_len_doan(diem, dau, dx, dy, dai)
-                if 0 <= doc <= min(dai, tam_xet) and ngang < ban_kinh:
+                trong_hanh_lang = 0 <= doc <= min(dai, tam_xet) and ngang < ban_kinh
+                # Tia chạm mép vẫn cho biết ô A* sắp đi vào đang bị chiếm.
+                chan_o_sap_den = dai <= tam_xet and o == o_cuoi and o != o_xe
+                if trong_hanh_lang or chan_o_sap_den:
                     diem_chan.add(diem)
             tam_xet -= dai
             if tam_xet <= 0:
@@ -176,20 +229,38 @@ class MoPhongKho:
             td.luc_bi_chan = None
             td.diem_bat_dau_lui = None
             return None
-        if abs(xe.van_toc_tien_m_s) > 0.025 and td.diem_bat_dau_lui is None:
+        if (td.diem_bat_dau_lui is not None and xe.van_toc_tien_m_s >= 0.0
+                and lenh_dwa["co_quy_dao"] and lenh_dwa["van_toc_tien_m_s"] > 0.0):
+            # Nếu xe bị giữ khi lùi và đã tìm được cung tiến, thử đi tới ở nhịp này.
+            td.diem_bat_dau_lui = None
             td.luc_bi_chan = None
+            td.diem_chan = ()
             return None
-        if td.luc_bi_chan is None:
+        if (td.luc_bi_chan is None or td.vi_tri_bat_dau_cho is None
+                or (td.diem_bat_dau_lui is None
+                    and dist(xe.vi_tri_met, td.vi_tri_bat_dau_cho) >= self.KHOANG_TIEN_TOI_THIEU_MET)):
             td.luc_bi_chan = self.luc_giay
+            td.vi_tri_bat_dau_cho = xe.vi_tri_met
         can_cho = (self.luc_giay - td.luc_bi_chan < self.CHO_TRUOC_KHI_TIM_LAI_GIAY
                    or self.luc_giay < td.luc_thu_lai)
         if td.diem_bat_dau_lui is None and can_cho and not td.cho_loi_thong:
             return None
-        diem_can, _ = xe.dieu_khien._du_lieu_lidar(xe, cac_tia)
+        diem_can, _, _ = xe.dieu_khien._du_lieu_lidar(xe, cac_tia)
         diem_can_dong = [diem for diem in diem_can
                          if not any(_khoang_cach_binh_phuong(diem, hop) < 1e-10
                                     for hop in self.ban_do.cac_hop_vat_can_met)]
         if td.diem_bat_dau_lui is None:
+            if not can_cho:
+                td.luc_thu_lai = self.luc_giay + 2.5
+                if self._tim_lai_tuyen(xe, td, diem_can_dong, duoc_phep):
+                    xe.diem_nham_met = None
+                    return 0.0, 0.0
+                sau = self._buoc_lui_roi_o_can(xe, diem_can)
+                if sau is not None:
+                    # Xét lại tuyến từ vị trí thực sau mỗi bước lùi ngắn.
+                    td.luc_thu_lai = self.luc_giay
+                    xe.diem_nham_met = sau
+                    return -0.20, 0.0
             diem_chan = self._diem_chan_tuyen(xe, diem_can_dong)
             # Sau khi l?i, ki?m tra l?i ch? ch?n c? d? n? ?? n?m ngo?i ?i?m nh?n tr??c.
             diem_chan_cu = tuple(diem for diem in diem_can_dong
@@ -208,10 +279,6 @@ class MoPhongKho:
             if can_cho:
                 xe.diem_nham_met = xe.vi_tri_met
                 return 0.0, 0.0
-            td.luc_thu_lai = self.luc_giay + 2.5
-            if self._tim_lai_tuyen(xe, td, diem_can_dong, duoc_phep):
-                xe.diem_nham_met = None
-                return 0.0, 0.0
             if td.cho_loi_thong:
                 xe.diem_nham_met = xe.vi_tri_met
                 return 0.0, 0.0
@@ -227,6 +294,7 @@ class MoPhongKho:
             return -toc_lui, 0.0
         td.diem_bat_dau_lui = None
         td.luc_bi_chan = self.luc_giay
+        td.vi_tri_bat_dau_cho = xe.vi_tri_met
         td.cho_loi_thong = not self._tim_lai_tuyen(xe, td, diem_can_dong, duoc_phep)
         xe.diem_nham_met = xe.vi_tri_met if td.cho_loi_thong else None
         return 0.0, 0.0
@@ -296,7 +364,7 @@ class MoPhongKho:
                 for ma_ban in xe.huong_giu_cho
             )
             lenh_thoat = None
-            if xe.van_toc_tien_m_s <= 0.025 and not dang_nhuong:
+            if not dang_nhuong:
                 lenh_thoat = self._thoat_ket(xe, cac_tia, duoc_phep, ket_qua)
             else:
                 td.luc_bi_chan = None
@@ -315,6 +383,8 @@ class MoPhongKho:
                          for luc in (self.BUOC_GIAY / 2, self.BUOC_GIAY)
                          for hop in hop_xe_day):
                 lenh[ma] = (0.0, w)
+
+        self.quan_ly_doi_xe.dieu_phoi_lenh_vao_diem_phuc_vu(lenh, self.BUOC_GIAY)
 
         # Chặn cả hai cung nếu chúng đụng nhau trong cùng nhịp.
         for _ in range(len(cac_xe)):
@@ -352,21 +422,57 @@ class MoPhongKho:
                     xe_day.chieu_di *= -1
                     xe_day.so_nhip_bi_chan = 0
 
-    def _tao_gioi_han(self, xe):
+    def _buoc_lui_roi_o_can(self, xe, diem_can):
+        dau = xe.vi_tri_met
+        sau = xe.du_doan_chuyen_dong(-0.20, 0.0, self.BUOC_GIAY)[0]
+        dx, dy = sau[0] - dau[0], sau[1] - dau[1]
+        r = xe.ban_kinh_met + xe.khoang_ho_an_toan_met
+        cac_hop_sat = []
+        for hop in self.cac_hop_them_met:
+            d2 = _khoang_cach_binh_phuong(dau, hop)
+            if d2 >= r ** 2:
+                continue
+            if d2 < xe.ban_kinh_met ** 2 or not any(
+                    _khoang_cach_binh_phuong(p, hop) < 1e-10 for p in diem_can):
+                return None
+            # Pháp tuyến từ điểm gần nhất trên hộp tới tâm xe.
+            nx = dau[0] - min(max(dau[0], hop[0]), hop[2])
+            ny = dau[1] - min(max(dau[1], hop[1]), hop[3])
+            if nx * dx + ny * dy <= 0:
+                return None
+            cac_hop_sat.append(hop)
+        if not cac_hop_sat:
+            return None
+        kiem_tra = self._tao_gioi_han(xe, cac_hop_sat)
+        for p in diem_can:
+            if any(_khoang_cach_binh_phuong(p, hop) < 1e-10 for hop in cac_hop_sat):
+                continue
+            # Khoảng cách nhỏ nhất tới cả đoạn lùi, kể cả vật ở sau đuôi.
+            t = min(1.0, max(0.0, ((p[0]-dau[0])*dx + (p[1]-dau[1])*dy) / (dx*dx + dy*dy)))
+            if dist(p, (dau[0]+t*dx, dau[1]+t*dy)) < r:
+                return None
+        if kiem_tra(sau, self.BUOC_GIAY):
+            return sau
+        return None
+
+    def _tao_gioi_han(self, xe, cac_hop_bo_qua=()):
         khoang_an_toan = xe.ban_kinh_met + xe.khoang_ho_an_toan_met
         nguong = khoang_an_toan ** 2
         x0, y0 = xe.vi_tri_met
         tam_xet = 2.2
         hop_gan = [hop for hop in self.ban_do.cac_hop_vat_can_met + self.cac_hop_them_met
-                   if hop[0] <= x0 + tam_xet and hop[2] >= x0 - tam_xet
+                   if hop not in cac_hop_bo_qua and hop[0] <= x0 + tam_xet and hop[2] >= x0 - tam_xet
                    and hop[1] <= y0 + tam_xet and hop[3] >= y0 - tam_xet]
         nut_cam = [hop for ma, hop in self.quan_ly_doi_xe._hop_nut.items()
                    if not self.quan_ly_doi_xe.quan_ly_nut.co_quyen(xe.ma_xe, ma)
                    and _khoang_cach_binh_phuong((x0, y0), hop) <= tam_xet ** 2]
 
+        cho_ngoai_khu_ke = self.quan_ly_doi_xe.dang_cho_lay_ngoai_khu_ke(xe)
+
         def duoc_phep(diem, luc):
             x, y = diem
-            return (khoang_an_toan <= x <= self._rong_met - khoang_an_toan
+            return ((not cho_ngoai_khu_ke or not self.quan_ly_doi_xe._trong_khu_ke(diem))
+                    and khoang_an_toan <= x <= self._rong_met - khoang_an_toan
                     and khoang_an_toan <= y <= self._cao_met - khoang_an_toan
                     and all(_khoang_cach_binh_phuong(diem, hop) >= nguong for hop in hop_gan)
                     and all(_khoang_cach_binh_phuong(diem, hop) > xe.ban_kinh_met ** 2 for hop in nut_cam))
@@ -393,7 +499,8 @@ class MoPhongKho:
         for i in range(so_xe_day):
             for _ in range(100):
                 dau, dich = ngau_nhien.sample(cac_o, 2)
-                tuyen = self.quan_ly_doi_xe.lap_tuyen.tim_duong(dau, dich, o_cam_them=o_khu_ke)
+                o_cam = o_khu_ke | {(23, y) for y in range(6, 17)} if i == 0 else o_khu_ke
+                tuyen = self.quan_ly_doi_xe.lap_tuyen.tim_duong(dau, dich, o_cam_them=o_cam)
                 if tuyen is None or tuyen["quang_duong_met"] < 4 * canh:
                     continue
                 xe_day = XeDay(f"XD{i + 1}", tuyen["cac_diem_met"], cau_hinh["van_toc_met_giay"],
@@ -407,9 +514,3 @@ class MoPhongKho:
             else:
                 raise RuntimeError("Không tìm được tuyến cho xe đẩy.")
         return cac_xe_day
-
-
-def cac_don_mau(so_don=6):
-    cac_diem = ("K1-B", "K2-D", "K3-N", "K4-T", "K5-B", "K6-D")
-    return [DonHang(f"DH{i + 1}", cac_diem[i % 6], f"D{i % 6 + 1}", 0 if i < 4 else 20)
-            for i in range(so_don)]

@@ -26,6 +26,7 @@ class _TienDoXe:
     cac_luot_qua: deque = field(default_factory=deque)
     diem_lay_giu: str | None = None
     luc_bi_chan: float | None = None
+    vi_tri_bat_dau_cho: tuple | None = None
     luc_thu_lai: float = 0.0
     diem_bat_dau_lui: tuple | None = None
     o_trung_gian: tuple | None = None
@@ -59,10 +60,27 @@ class QuanLyDoiXe:
         self._tien_do = {ma: _TienDoXe(tuple(cho["o_xuat_phat"])) for ma, cho in self._bai_do.items()}
         self._diem_lay = {d["ma"]: tuple(d["tam_o"]) for d in ban_do.khu_lay_hang["cac_diem"]}
         self._giu_diem_lay = {}
+        self._hang_cho_lay = {ma: deque() for ma in self._diem_lay}
+        khu_ke = ban_do.giao_thong["khu_ke"]
+        cot_ke, hang_ke = khu_ke["o_goc"]
+        phai_ke, tren_ke = cot_ke + khu_ke["rong"], hang_ke + khu_ke["cao"]
+        self._hop_khu_ke = tuple(v * ban_do.canh_o_met for v in (cot_ke, hang_ke, phai_ke, tren_ke))
+        self._cac_o_khu_ke = {(x, y) for x in range(cot_ke, phai_ke) for y in range(hang_ke, tren_ke)}
         self._giu_tram = {}
         self._tram_giao = {t["ma"]: t for t in ban_do.khu_giao_hang["cac_tram"]}
+        nua_canh_lay = ban_do.khu_lay_hang["canh_o"] * ban_do.canh_o_met / 2
+        self._vung_lay = {}
+        for ma, diem in self._diem_lay.items():
+            x, y = ban_do.tam_o_sang_met(diem)
+            self._vung_lay[ma] = (x - nua_canh_lay, y - nua_canh_lay, x + nua_canh_lay, y + nua_canh_lay)
+        rong, cao = ban_do.khu_giao_hang["kich_thuoc_vung_o"]
+        canh = ban_do.canh_o_met
+        self._vung_giao = {}
+        for ma, tram in self._tram_giao.items():
+            cot, hang = tram["o_goc_giao"]
+            self._vung_giao[ma] = (cot * canh, hang * canh, (cot + rong) * canh, (hang + cao) * canh)
         self._o_loi_ra_lay = {}
-        self._hang_cho_tram = {ma: [] for ma in self._tram_giao}
+        self._hang_cho_tram = {ma: deque() for ma in self._tram_giao}
         self._giu_o_cho_tram = {ma: {} for ma in self._tram_giao}
         self._can_phan_nhiem = False
         self._da_cong_bo = set()
@@ -100,10 +118,76 @@ class QuanLyDoiXe:
         self.quan_ly_nut.cong_thoi_gian_cho(buoc_giay)
         return {ma: self._diem_bam_tiep_theo(xe) for ma, xe in self.cac_xe.items()}
 
+    def _diem_phuc_vu_dang_den(self, xe):
+        giai_doan = self._tien_do[xe.ma_xe].giai_doan
+        if giai_doan == "den_lay":
+            ma = xe.don_hang_hien_tai.ma_diem_lay
+            return ma, self._vung_lay[ma], self._giu_diem_lay, self._hang_cho_lay[ma]
+        if giai_doan == "vao_tram":
+            ma = xe.don_hang_hien_tai.ma_tram_giao
+            return ma, self._vung_giao[ma], self._giu_tram, self._hang_cho_tram[ma]
+        return None
+
+    def _trong_khu_ke(self, vi_tri):
+        return _khoang_cach_binh_phuong(vi_tri, self._hop_khu_ke) == 0
+
+    def dang_cho_lay_ngoai_khu_ke(self, xe):
+        return (self._tien_do[xe.ma_xe].giai_doan == "den_cho_lay"
+                and not self._trong_khu_ke(xe.vi_tri_met))
+
+    def dieu_phoi_lenh_vao_diem_phuc_vu(self, lenh, buoc_giay):
+        """Nhận các xe sắp qua mép vùng trong cùng nhịp và chặn lượt vào trùng."""
+        cac_yeu_cau = []
+        for ma, (v, w) in lenh.items():
+            if not v:
+                continue
+            xe = self.cac_xe[ma]
+            diem = self._diem_phuc_vu_dang_den(xe)
+            if diem is None:
+                continue
+            ma_diem, hop, dang_giu, hang = diem
+            if dang_giu.get(ma_diem) == ma:
+                continue
+            qua_mep_khu_ke = (self._tien_do[ma].giai_doan == "den_lay"
+                              and not self._trong_khu_ke(xe.vi_tri_met))
+            hop_vao = self._hop_khu_ke if qua_mep_khu_ke else hop
+            for luc in (buoc_giay / 2, buoc_giay):
+                vi_tri = xe.du_doan_chuyen_dong(v, w, luc)[0]
+                if _khoang_cach_binh_phuong(vi_tri, hop_vao) == 0:
+                    cac_yeu_cau.append((luc, ma, diem, qua_mep_khu_ke))
+                    break
+
+        cac_diem_da_cho_vao_ke = set()
+        for _, ma, (ma_diem, _, dang_giu, hang), qua_mep_khu_ke in sorted(cac_yeu_cau):
+            if qua_mep_khu_ke:
+                # Chỉ ghi lượt lấy khi cập nhật vị trí xác nhận xe đã qua mép.
+                if ma_diem in dang_giu or (hang and hang[0] != ma) or ma_diem in cac_diem_da_cho_vao_ke:
+                    lenh[ma] = 0.0, lenh[ma][1]
+                else:
+                    cac_diem_da_cho_vao_ke.add(ma_diem)
+                continue
+            if ma not in hang:
+                hang.append(ma)
+            if ma_diem in dang_giu or hang[0] != ma:
+                lenh[ma] = 0.0, lenh[ma][1]
+
     def nhan_vi_tri(self, xe):
         ma = xe.ma_xe
         if self.quan_ly_nut.cap_nhat_vi_tri(ma, xe.vi_tri_met):
             self._tien_do[ma].cac_luot_qua.popleft()
+        diem = self._diem_phuc_vu_dang_den(xe)
+        if diem is None:
+            return
+        ma_diem, hop, dang_giu, hang = diem
+        dang_di_lay = self._tien_do[ma].giai_doan == "den_lay"
+        if dang_di_lay and self._trong_khu_ke(xe.vi_tri_met) and not hang and ma_diem not in dang_giu:
+            hang.append(ma)
+        if ma_diem not in dang_giu and _khoang_cach_binh_phuong(xe.vi_tri_met, hop) == 0:
+            dang_giu[ma_diem] = ma
+            if ma in hang:
+                hang.remove(ma)
+            if self._tien_do[ma].giai_doan == "den_lay":
+                self._tien_do[ma].diem_lay_giu = ma_diem
 
     def ket_thuc_nhip(self):
         self.quan_ly_nut.ket_thuc_nhip_hoc()
@@ -262,7 +346,7 @@ class QuanLyDoiXe:
         tam_lay = self.ban_do.tam_o_sang_met(self._diem_lay[diem])
         hop = self._hop_diem_lay(diem)
         r = xe.ban_kinh_met + xe.khoang_ho_an_toan_met
-        cam = self._o_cam_den_cho(diem) | set(cac_cho_khac)
+        cam = self._o_cam_den_cho_lay(xe, diem)
         vat_can = self.ban_do.cac_hop_vat_can_met + self.cac_hop_them_met
         tam_khac = [self.ban_do.tam_o_sang_met(o) for o in cac_cho_khac]
         duong = self.lap_tuyen.tim_duong(dau, self._diem_lay[diem])
@@ -300,9 +384,14 @@ class QuanLyDoiXe:
                 return o
         return None
 
-    def _o_cam_den_cho(self, diem):
+    def _o_cam_den_cho_lay(self, xe, diem):
         x, y = self._diem_lay[diem]
-        return {(i, j) for i in (floor(x), ceil(x)) for j in (floor(y), ceil(y))}
+        cam = {(i, j) for i in (floor(x), ceil(x)) for j in (floor(y), ceil(y))}
+        cam.update(td.o_cho_lay for ma, td in self._tien_do.items()
+                   if ma != xe.ma_xe and td.o_cho_lay is not None)
+        if not self._trong_khu_ke(xe.vi_tri_met):
+            cam.update(self._cac_o_khu_ke)
+        return cam
 
     def _giai_phong_o_cho_tram(self, xe, td):
         if td.o_cho_tram is None or not td.da_vao_o_cho_tram:
@@ -328,28 +417,25 @@ class QuanLyDoiXe:
                 ung_vien.append((tuyen["quang_duong_met"], o))
         return None if not ung_vien else min(ung_vien)[1]
 
+    def _cap_quyen_lay_hang(self, xe):
+        ma = xe.ma_xe
+        diem = xe.don_hang_hien_tai.ma_diem_lay
+        hang = self._hang_cho_lay[diem]
+        if diem not in self._giu_diem_lay and hang and hang[0] == ma:
+            td = self._tien_do[ma]
+            dau = None
+            if td.giai_doan == "den_cho_lay":
+                dau = tuple(floor(v / self.ban_do.canh_o_met) for v in xe.vi_tri_met)
+            self._dat_tuyen(xe, self._diem_lay[diem], "den_lay", o_bat_dau=dau)
+            return True
+        return False
+
     def _cap_quyen_vao_tram(self, xe):
         ma = xe.ma_xe
-        td = self._tien_do[ma]
         ma_tram = xe.don_hang_hien_tai.ma_tram_giao
         hang = self._hang_cho_tram[ma_tram]
-        if ma_tram in self._giu_tram or not hang or hang[0] != ma:
-            return False
-        if (any(self.quan_ly_nut.co_quyen(ma, luot.ma_nut) for luot in td.cac_luot_qua)
-                or any(_khoang_cach_binh_phuong(xe.vi_tri_met, hop) <= xe.ban_kinh_met ** 2
-                       for hop in self._hop_nut.values())):
-            return False
-        dau = None
-        if td.giai_doan == "den_o_cho_tram":
-            # Tuyến mới nối từ vị trí hiện tại khi xe bỏ chặng đi tới ô chờ.
-            dau = tuple(floor(v / self.ban_do.canh_o_met) for v in xe.vi_tri_met)
-        self._dat_tuyen(xe, self._tram_giao[ma_tram]["o_goc_giao"], "vao_tram", o_bat_dau=dau)
-        hang.pop(0)
-        self._giu_tram[ma_tram] = ma
-        if td.o_cho_tram is not None and not td.da_vao_o_cho_tram:
-            self._giu_o_cho_tram[ma_tram].pop(td.o_cho_tram, None)
-            td.o_cho_tram = None
-        return True
+        if ma_tram not in self._giu_tram and hang and hang[0] == ma:
+            self._dat_tuyen(xe, self._tram_giao[ma_tram]["o_goc_giao"], "vao_tram")
 
     def _di_den_o_cho_tram(self, xe):
         ma = xe.ma_xe
@@ -372,22 +458,10 @@ class QuanLyDoiXe:
         if not lich:
             return False
         don = self.cac_don[lich[0]]
-        diem = don.ma_diem_lay
-        o_cho = None
-        if diem in self._giu_diem_lay:
-            o_cho = self._chon_o_cho_lay(xe, diem)
-            if o_cho is None:
-                return False
         xe.nhan_don(don)
         don.bat_dau(ma, self.luc_giay)
         lich.popleft()
-        if o_cho is not None:
-            self._tien_do[ma].o_cho_lay = o_cho
-            self._dat_tuyen(xe, o_cho, "den_cho_lay", o_cam_them=self._o_cam_den_cho(diem))
-            return True
-        self._giu_diem_lay[diem] = ma
-        self._tien_do[ma].diem_lay_giu = diem
-        self._dat_tuyen(xe, self._diem_lay[diem], "den_lay")
+        self._dat_tuyen(xe, self._diem_lay[don.ma_diem_lay], "den_lay")
         return True
 
     def _bat_dau_ve_bai(self, xe):
@@ -403,14 +477,44 @@ class QuanLyDoiXe:
         ma_tram = td.tram_dang_roi
         if ma_tram is None:
             return
-        cot, hang = self._tram_giao[ma_tram]["o_goc_giao"]
-        rong, cao = self.ban_do.khu_giao_hang["kich_thuoc_vung_o"]
-        canh = self.ban_do.canh_o_met
-        hop_tram = (cot * canh, hang * canh, (cot + rong) * canh, (hang + cao) * canh)
+        hop_tram = self._vung_giao[ma_tram]
         khoang_an_toan = xe.ban_kinh_met + xe.khoang_ho_an_toan_met
         if _khoang_cach_binh_phuong(xe.vi_tri_met, hop_tram) >= khoang_an_toan ** 2:
             self._giu_tram.pop(ma_tram)
             td.tram_dang_roi = None
+
+    def _re_vao_khu_cho_neu_ban(self, xe):
+        diem = self._diem_phuc_vu_dang_den(xe)
+        if diem is None:
+            return False
+        ma_diem, hop, dang_giu, hang = diem
+        ma = xe.ma_xe
+        chu = dang_giu.get(ma_diem)
+        if chu == ma or (chu is None and (not hang or hang[0] == ma)):
+            return False
+        td = self._tien_do[ma]
+        if td.giai_doan == "den_lay" and not self._trong_khu_ke(xe.vi_tri_met):
+            hop = self._hop_khu_ke
+        if _khoang_cach_binh_phuong(xe.vi_tri_met, hop) > self.ban_do.canh_o_met ** 2:
+            return False
+        if any(self.quan_ly_nut.co_quyen(ma, luot.ma_nut) for luot in td.cac_luot_qua):
+            return False
+
+        if ma not in hang:
+            hang.append(ma)
+        if td.giai_doan == "vao_tram":
+            self._di_den_o_cho_tram(xe)
+            return td.giai_doan == "den_o_cho_tram"
+
+        canh = self.ban_do.canh_o_met
+        dau = tuple(floor(v / canh) for v in xe.vi_tri_met)
+        o_cho = self._chon_o_cho_lay(xe, ma_diem, dau)
+        if o_cho is None:
+            return False
+        td.o_cho_lay = o_cho
+        cam = self._o_cam_den_cho_lay(xe, ma_diem)
+        self._dat_tuyen(xe, o_cho, "den_cho_lay", o_cam_them=cam, o_bat_dau=dau)
+        return True
 
     def _cap_nhat_cong_viec(self, xe):
         ma = xe.ma_xe
@@ -430,11 +534,9 @@ class QuanLyDoiXe:
             if dist(xe.vi_tri_met, self.ban_do.tam_o_sang_met(td.o_cho_lay)) >= 0.65:
                 td.o_cho_lay = None
         if giai_doan == "cho_diem_lay":
-            diem = don.ma_diem_lay
-            if diem not in self._giu_diem_lay:
-                self._dat_tuyen(xe, self._diem_lay[diem], "den_lay", o_bat_dau=td.o_hien_tai)
-                self._giu_diem_lay[diem] = ma
-                td.diem_lay_giu = diem
+            self._cap_quyen_lay_hang(xe)
+            return
+        if giai_doan == "den_cho_lay" and self._cap_quyen_lay_hang(xe):
             return
         if giai_doan == "cho":
             if not self._nhan_don_ke_tiep(xe):
@@ -462,32 +564,26 @@ class QuanLyDoiXe:
                 return
             don.xac_nhan_lay_hang(self.luc_giay)
             xe.xac_nhan_lay_hang()
-            td.giai_doan = giai_doan = "cho_tram"
-
-        if giai_doan == "cho_tram":
-            ma_tram = don.ma_tram_giao
-            if ma not in self._hang_cho_tram[ma_tram]:
-                self._hang_cho_tram[ma_tram].append(ma)
-            if self._cap_quyen_vao_tram(xe):
-                return
-            self._di_den_o_cho_tram(xe)
+            tram = self._tram_giao[don.ma_tram_giao]
+            self._dat_tuyen(xe, tram["o_goc_giao"], "vao_tram")
             return
 
-        if giai_doan == "den_o_cho_tram":
-            ma_tram = don.ma_tram_giao
-            if self._cap_quyen_vao_tram(xe):
-                return
-            if self._diem_bam_tiep_theo(xe) is not None or td.cac_luot_qua:
-                return
+        if giai_doan == "cho_tram":
+            self._cap_quyen_vao_tram(xe)
+            return
 
+        if self._re_vao_khu_cho_neu_ban(xe):
+            return
         if self._diem_bam_tiep_theo(xe) is not None or td.cac_luot_qua:
             return
         td.o_hien_tai, td.o_dich = td.o_dich, None
         if giai_doan == "den_o_cho_tram":
             td.giai_doan = "cho_tram"
             td.da_vao_o_cho_tram = True
+            self._cap_quyen_vao_tram(xe)
         elif giai_doan == "den_cho_lay":
             td.giai_doan = "cho_diem_lay"
+            self._cap_quyen_lay_hang(xe)
         elif giai_doan == "den_lay":
             td.giai_doan = "lay"
             td.luc_xong = self.luc_giay + self.GIAY_LAY
@@ -502,7 +598,8 @@ class QuanLyDoiXe:
     def tim_lai_tuyen(self, xe, dau, o_can):
         td = self._tien_do[xe.ma_xe]
         if td.giai_doan == "den_cho_lay":
-            o_can = set(o_can) | self._o_cam_den_cho(xe.don_hang_hien_tai.ma_diem_lay)
+            diem = xe.don_hang_hien_tai.ma_diem_lay
+            o_can = set(o_can) | self._o_cam_den_cho_lay(xe, diem)
         diem_cu = xe.tuyen_duong_met[xe.chi_so_diem_bam:]
         trung_gian = td.o_trung_gian
         if trung_gian is not None and self.ban_do.tam_o_sang_met(trung_gian) not in diem_cu:
@@ -541,6 +638,14 @@ class QuanLyDoiXe:
             i = xe.chi_so_diem_bam
             diem = cac_diem[i]
             da_toi = dist(xe.vi_tri_met, diem) <= 0.10
+            if (not da_toi and i == 0 and not self._trong_khu_ke(xe.vi_tri_met)
+                    and self._trong_khu_ke(diem) and self._gioi_han_bam(xe) > 0):
+                sau = cac_diem[1]
+                if not self._trong_khu_ke(sau):
+                    dai = dist(diem, sau)
+                    doc, ngang = _chieu_len_doan(xe.vi_tri_met, diem, sau[0] - diem[0], sau[1] - diem[1], dai)
+                    # Xe đã ra khỏi khu kệ theo đoạn này, không kéo lại mốc phía sau.
+                    da_toi = 0 < doc <= dai + 0.10 and ngang <= self.ban_do.canh_o_met / 2
             if not da_toi and 0 < i < len(cac_diem) - 1:
                 truoc, sau = cac_diem[i - 1], cac_diem[i + 1]
                 dx, dy = diem[0] - truoc[0], diem[1] - truoc[1]

@@ -88,7 +88,7 @@ class FuzzyDWA:
             self._cac_diem_ne.pop(xe.ma_xe, None)
             return self._lenh(0.0, 0.0, 0.0, inf, True)
 
-        diem_can, khoang_truoc = self._du_lieu_lidar(xe, cac_tia)
+        diem_can, khoang_quat_truoc, khoang_truoc = self._du_lieu_lidar(xe, cac_tia)
         nguong = xe.ban_kinh_met + xe.khoang_ho_an_toan_met
         diem_tuyen = tuple(diem_bam_met)
         cac_doan = _doan_tham_chieu(tuyen_tham_chieu)
@@ -155,7 +155,7 @@ class FuzzyDWA:
             cac_moc.append(buoc_giay)
             cac_moc.sort()
 
-        w_bam = self._toc_quay_bam_thang(xe, cac_doan, goc_sap_toi, khoang_den_diem, khoang_truoc)
+        w_bam = self._toc_quay_bam_thang(xe, cac_doan, goc_sap_toi, khoang_den_diem, khoang_quat_truoc)
         cac_mau_quay = _lay_mau(w_thap, w_cao, 9)
         if w_bam is not None:
             w_bam = _gioi_han(w_bam, w_thap, w_cao)
@@ -265,6 +265,19 @@ class FuzzyDWA:
             do_dai = min(0.80, khoang_dich)
             diem_truoc = (x + do_dai * dx, y + do_dai * dy)
             if not self._doan_duong_trong(vi_tri, diem_truoc, (), nguong, tam_duoc_phep):
+                if len(moc_ne) == 3:
+                    cuoi, doc_x, doc_y = moc_ne
+                    con_lai = (cuoi[0] - x) * doc_x + (cuoi[1] - y) * doc_y
+                    lech = (x - cuoi[0]) * doc_y - (y - cuoi[1]) * doc_x
+                    # Nhập về tim tuyến sớm khi đường chéo tới điểm nhìn trước cắt góc vật cản.
+                    for tien in (0.16, 0.08, 0.0):
+                        if tien > con_lai:
+                            continue
+                        diem_nhap = (x + tien * doc_x - lech * doc_y, y + tien * doc_y + lech * doc_x)
+                        if (dist(vi_tri, diem_nhap) > self.NGUONG_DEN_DIEM_MET
+                                and self._doan_duong_trong(vi_tri, diem_nhap, diem_can, nguong, tam_duoc_phep)):
+                            self._cac_diem_ne[xe.ma_xe] = (moc_ne, diem_nhap)
+                            return diem_nhap
                 for lech in (0.22, 0.40):
                     for ben in (1, -1):
                         tien = min(0.12, khoang_dich / 3)
@@ -308,17 +321,22 @@ class FuzzyDWA:
     def _du_lieu_lidar(self, xe, cac_tia):
         x, y = xe.vi_tri_met
         diem_can = []
-        khoang_truoc = inf
+        khoang_quat_truoc = khoang_hanh_lang = inf
+        nua_rong_hanh_lang = xe.ban_kinh_met + xe.khoang_ho_an_toan_met
         for tia in cac_tia:
             if not tia["cham_vat_can"]:
                 continue
             goc_tia = tia["goc_rad"]
             khoang_cach = tia["khoang_cach_met"]
             if abs(goc_tia) <= pi / 6:
-                khoang_truoc = min(khoang_truoc, khoang_cach)
+                khoang_quat_truoc = min(khoang_quat_truoc, khoang_cach)
+                lech_ngang = abs(khoang_cach * sin(goc_tia))
+                if lech_ngang <= nua_rong_hanh_lang:
+                    khoang_doc = khoang_cach * cos(goc_tia)
+                    khoang_hanh_lang = min(khoang_hanh_lang, khoang_doc)
             goc = xe.huong_rad + goc_tia
             diem_can.append((x + khoang_cach * cos(goc), y + khoang_cach * sin(goc)))
-        return diem_can, khoang_truoc
+        return diem_can, khoang_quat_truoc, khoang_hanh_lang
 
     def _cham_quy_dao(self, xe, dich, diem_can, nguong, v, w, khoang_dau, cac_moc, tam_duoc_phep, cac_doan=()):
         binh_phuong_khoang_ho = 1.25 ** 2

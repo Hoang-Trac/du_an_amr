@@ -306,6 +306,12 @@ class GiaoDienKho:
             self._them_don(diem.get(), tram.get())
             cua_so.destroy()
 
+        def them_ngau_nhien():
+            don, = self.mo_phong.them_cac_don_ngau_nhien()
+            self._hien_thi_don_moi(don)
+            cua_so.destroy()
+
+        ttk.Button(khung, text="Thêm ngẫu nhiên", command=them_ngau_nhien).grid(row=2, column=0, pady=(7, 0))
         ttk.Button(khung, text="Thêm đơn", command=them).grid(row=2, column=1, sticky="e", pady=(7, 0))
         cua_so.grab_set()
 
@@ -316,7 +322,10 @@ class GiaoDienKho:
             i += 1
         don = DonHang(f"DH{i}", diem, tram, mp.luc_giay)
         mp.them_don(don)
-        self.thong_tin_o.set(f"Đã thêm {don.ma_don} · {diem} → {tram}.")
+        self._hien_thi_don_moi(don)
+
+    def _hien_thi_don_moi(self, don):
+        self.thong_tin_o.set(f"Đã thêm {don.ma_don} · {don.ma_diem_lay} → {don.ma_tram_giao}.")
         self._cap_nhat_thong_tin()
 
     def _cap_nhat_thong_tin(self):

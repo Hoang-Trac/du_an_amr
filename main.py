@@ -2,7 +2,7 @@
 
 from argparse import ArgumentParser
 
-from mo_phong.mo_phong_kho import MoPhongKho, cac_don_mau
+from mo_phong.mo_phong_kho import MoPhongKho
 
 
 def chay():
@@ -11,7 +11,7 @@ def chay():
     doc_lenh.add_argument("--so-don", type=int, default=6)
     doc_lenh.add_argument("--xe-day", type=int, choices=range(5), default=0)
     doc_lenh.add_argument("--terminal", action="store_true", help="Chạy và in tiến độ trong terminal.")
-    doc_lenh.add_argument("--hat-giong", type=int, default=7)
+    doc_lenh.add_argument("--hat-giong", type=int, help="Cố định hạt giống để chạy lại cùng lô đơn.")
     doc_lenh.add_argument("--gioi-han-giay", type=int)
     tham_so = doc_lenh.parse_args()
     if tham_so.gioi_han_giay is not None and tham_so.gioi_han_giay <= 0:
@@ -22,9 +22,14 @@ def chay():
     gioi_han = tham_so.gioi_han_giay or (700 if tham_so.terminal else float("inf"))
 
     def tao_mo_phong(so_xe_day, so_xe, so_don):
-        mo_phong = MoPhongKho.doc_du_lieu(so_xe_day=so_xe_day, hat_giong=tham_so.hat_giong, so_xe=so_xe)
-        for don in cac_don_mau(so_don):
-            mo_phong.them_don(don)
+        hat_giong_mo_phong = 7 if tham_so.hat_giong is None else tham_so.hat_giong
+        mo_phong = MoPhongKho.doc_du_lieu(
+            so_xe_day=so_xe_day, hat_giong=hat_giong_mo_phong, so_xe=so_xe, hat_giong_don=tham_so.hat_giong,
+        )
+        so_don_ban_dau = min(4, so_don)
+        mo_phong.them_cac_don_ngau_nhien(so_don_ban_dau, luc_tao_giay=0)
+        if so_don > so_don_ban_dau:
+            mo_phong.them_cac_don_ngau_nhien(so_don - so_don_ban_dau, luc_tao_giay=20)
         return mo_phong
 
     if not tham_so.terminal:
