@@ -40,14 +40,21 @@ class LapTuyenASao:
 
         self._tram_theo_o = {}
         self._o_cho_theo_tram = {}
-        self._o_ra_theo_tram = {}
+        self._cua_ra = {}
+        self._loi_ra_ngoai = {}
         rong, cao = ban_do.khu_giao_hang["kich_thuoc_vung_o"]
         for tram in ban_do.khu_giao_hang["cac_tram"]:
             ma = tram["ma"]
             for o in _cac_o_trong_vung(tram["o_goc_giao"], rong, cao):
                 self._tram_theo_o[o] = ma
             self._o_cho_theo_tram[ma] = _cac_o_trong_vung(tram["o_goc_cho"], rong, cao)
-            self._o_ra_theo_tram[ma] = _cac_o_trong_vung(tram["o_goc_ra"], rong, cao)
+            vung_ra = _cac_o_trong_vung(tram["o_goc_ra"], rong, cao)
+            # Ch?n c?p ? chung c?nh, g?n g?c v?ng ra nh?t ?? c? ??nh c?a.
+            cac_cap = [(trong, ngoai) for trong in _cac_o_trong_vung(tram["o_goc_giao"], rong, cao)
+                       for ngoai in vung_ra if _khoang_cach_manhattan(trong, ngoai) == 1]
+            trong, ngoai = min(cac_cap, key=lambda cap: (_khoang_cach_manhattan(cap[1], tram["o_goc_ra"]), cap))
+            self._cua_ra[ma] = trong
+            self._loi_ra_ngoai[ngoai] = trong
 
     def cac_o_cho_tram(self, ma_tram):
         return tuple(sorted(self._o_cho_theo_tram[ma_tram]))
@@ -129,14 +136,18 @@ class LapTuyenASao:
 
         tram_dau = self._tram_theo_o.get(dau)
         tram_sau = self._tram_theo_o.get(tiep_theo)
+        if tiep_theo in self._loi_ra_ngoai:
+            return dau == self._loi_ra_ngoai[tiep_theo]
         if tram_dau == tram_sau:
             return True
-        return tram_sau is None or tram_sau in tram_duoc_phep
+        if tram_dau is not None:
+            return False
+        return tram_sau in tram_duoc_phep and tiep_theo != self._cua_ra[tram_sau]
 
     def tuyen_den_tram(self, dau, ma_tram, o_cam=()):
         tot_nhat = None
         for o, ma in self._tram_theo_o.items():
-            if ma == ma_tram:
+            if ma == ma_tram and o != self._cua_ra[ma]:
                 tuyen = self.tim_duong(dau, o, o_cam_them=o_cam)
                 if tuyen and (tot_nhat is None or tuyen["quang_duong_met"] < tot_nhat["quang_duong_met"]):
                     tot_nhat = tuyen

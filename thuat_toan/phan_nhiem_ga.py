@@ -34,15 +34,12 @@ class _BoTinhChiPhi:
 
         vi_tri, luc_ranh_giay = self.moc_theo_xe[ma_xe]
         quang_duong = 0.0
-        for i, ma_don in enumerate(cac_ma_don):
-            diem_lay, o_cho, o_giao, o_thoat = self.diem_theo_don[ma_don]
-            quang_duong += self._do_dai_chang(vi_tri, diem_lay)
-            quang_duong += self._do_dai_chang(diem_lay, o_cho)
-            quang_duong += self._do_dai_chang(o_cho, o_giao)
-            if i + 1 < len(cac_ma_don):
-                # Xe cần ra khỏi vùng giao trước khi đi lấy đơn kế tiếp.
-                quang_duong += self._do_dai_chang(o_giao, o_thoat)
-                vi_tri = o_thoat
+        for ma_don in cac_ma_don:
+            diem_lay, o_giao, do_dai_giao = self.diem_theo_don[ma_don]
+            quang_duong += self._do_dai_chang(vi_tri, diem_lay) + do_dai_giao
+            if o_giao is None:
+                break
+            vi_tri = o_giao
 
         luc_giao_cuoi = luc_ranh_giay + quang_duong / self.van_toc_m_s
         luc_giao_cuoi += len(cac_ma_don) * self.giay_phuc_vu
@@ -92,6 +89,7 @@ class PhanNhiemGA:
         ban_do = self.lap_tuyen.ban_do
         diem_lay = {d["ma"]: tuple(d["tam_o"]) for d in ban_do.khu_lay_hang["cac_diem"]}
         tram_giao = {t["ma"]: t for t in ban_do.khu_giao_hang["cac_tram"]}
+        chang_giao = {}
         diem_theo_don = {}
         for don in sorted(cac_don, key=lambda d: d.ma_don):
             if not don.co_the_phan_lai() or don.luc_tao_giay > bay_gio_giay:
@@ -100,13 +98,13 @@ class PhanNhiemGA:
                 raise ValueError(f"Trùng mã đơn {don.ma_don}.")
             if don.ma_diem_lay not in diem_lay or don.ma_tram_giao not in tram_giao:
                 raise ValueError(f"Điểm lấy hoặc trạm giao của {don.ma_don} không tồn tại.")
-            tram = tram_giao[don.ma_tram_giao]
-            diem_theo_don[don.ma_don] = (
-                diem_lay[don.ma_diem_lay],
-                tuple(tram["o_goc_cho"]),
-                tuple(tram["o_goc_giao"]),
-                tuple(tram["o_goc_thoat"]),
-            )
+            lay = diem_lay[don.ma_diem_lay]
+            khoa = lay, don.ma_tram_giao
+            if khoa not in chang_giao:
+                tuyen = self.lap_tuyen.tuyen_den_tram(lay, don.ma_tram_giao)
+                chang_giao[khoa] = ((lay, tuyen["cac_o"][-1], tuyen["quang_duong_met"])
+                                    if tuyen else (lay, None, inf))
+            diem_theo_don[don.ma_don] = chang_giao[khoa]
 
         bo_tinh = _BoTinhChiPhi(
             self.lap_tuyen, diem_theo_don, moc_theo_xe, bay_gio_giay,

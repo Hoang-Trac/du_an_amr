@@ -269,20 +269,22 @@ class QuanLyDoiXe:
             giay_con = 0.0
             don = xe.don_hang_hien_tai
             if don is not None:
-                tram = self._tram_giao[don.ma_tram_giao]
-                o = td.o_dich if td.giai_doan == "roi_tram" else tuple(tram["o_goc_thoat"])
-                cac_dich = {
-                    "den_cho_lay": (self._diem_lay[don.ma_diem_lay], tram["o_goc_giao"], o),
-                    "cho_diem_lay": (self._diem_lay[don.ma_diem_lay], tram["o_goc_giao"], o),
-                    "den_o_cho_tram": (tram["o_goc_giao"], o),
-                    "den_lay": (self._diem_lay[don.ma_diem_lay], tram["o_goc_giao"], o),
-                    "lay": (tram["o_goc_giao"], o),
-                    "cho_tram": (tram["o_goc_giao"], o),
-                    "vao_tram": (td.o_dich, o),
-                    "chon_o_giao": (tram["o_goc_giao"], o),
-                    "giao": (o,),
-                    "roi_tram": (o,),
-                }[td.giai_doan]
+                diem_lay = self._diem_lay[don.ma_diem_lay]
+                if td.giai_doan in ("vao_tram", "roi_tram"):
+                    o = td.o_dich
+                    cac_dich = ()
+                elif td.giai_doan == "giao":
+                    cac_dich = ()
+                else:
+                    con_phai_lay = td.giai_doan in ("den_cho_lay", "cho_diem_lay", "den_lay", "lay")
+                    dau = diem_lay if con_phai_lay else (td.o_dich or td.o_hien_tai)
+                    tuyen = self.lap_tuyen.tuyen_den_tram(dau, don.ma_tram_giao)
+                    if tuyen:
+                        o = tuyen["cac_o"][-1]
+                        cac_dich = (diem_lay, o) if con_phai_lay else (o,)
+                    else:
+                        cac_moc.append({"ma_xe": ma, "o_bat_dau": o, "luc_ranh_giay": self.luc_giay + 1e6})
+                        continue
                 giay_con = self._uoc_tinh_giay_con(xe, td, cac_dich)
                 if td.giai_doan in ("den_cho_lay", "cho_diem_lay", "den_lay", "lay"):
                     giay_con += self.GIAY_LAY if td.giai_doan != "lay" else max(0, td.luc_xong - self.luc_giay)
@@ -533,6 +535,9 @@ class QuanLyDoiXe:
             dau = None
             if td.giai_doan == "den_cho_lay":
                 dau = tuple(floor(v / self.ban_do.canh_o_met) for v in xe.vi_tri_met)
+                if (self.ban_do.nut_tai_o(dau)
+                        or any(self.quan_ly_nut.co_quyen(ma, luot.ma_nut) for luot in td.cac_luot_qua)):
+                    return False
             self._dat_tuyen(xe, self._diem_lay[diem], "den_lay", o_bat_dau=dau)
             return True
         return False
