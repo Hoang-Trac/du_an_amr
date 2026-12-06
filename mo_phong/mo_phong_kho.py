@@ -188,7 +188,7 @@ class MoPhongKho:
                 return da_doi_tuyen
         return False
 
-    def _diem_chan_tuyen(self, xe, diem_can):
+    def _diem_chan_tuyen(self, xe, diem_can, *, xet_phia_truoc=False):
         """L?y c?c ?i?m LiDAR n?m trong h?nh lang 1,8 m d?c tuy?n s?p ?i."""
         dau = xe.vi_tri_met
         tam_xet = 1.8
@@ -202,7 +202,15 @@ class MoPhongKho:
             o = tuple(floor(v / canh) for v in diem_trong_o)
             cac_diem_va_o.append((diem, o))
 
-        for cuoi in xe.tuyen_duong_met[xe.chi_so_diem_bam:]:
+        i = xe.chi_so_diem_bam
+        if xet_phia_truoc and i + 1 < len(xe.tuyen_duong_met):
+            moc, tiep = xe.tuyen_duong_met[i:i + 2]
+            dai = dist(moc, tiep)
+            if dai > 0:
+                doc, ngang = _chieu_len_doan(dau, moc, tiep[0]-moc[0], tiep[1]-moc[1], dai)
+                if 0 < doc <= dai and ngang < ban_kinh:
+                    i += 1
+        for cuoi in xe.tuyen_duong_met[i:]:
             dai = dist(dau, cuoi)
             if dai < 1e-8:
                 continue
@@ -221,6 +229,25 @@ class MoPhongKho:
             dau = cuoi
         return tuple(sorted(diem_chan))
 
+    def _thu_doi_tuyen_bi_chan(self, xe, td, cac_tia, duoc_phep):
+        diem_can, _, _ = xe.dieu_khien._du_lieu_lidar(xe, cac_tia)
+        diem_chan = self._diem_chan_tuyen(xe, diem_can, xet_phia_truoc=True)
+        canh = self.ban_do.canh_o_met
+        cac_o = {tuple(floor(v / canh) for v in self._diem_phia_trong_vat_can(xe.vi_tri_met, p))
+                 for p in diem_chan
+                 if not any(_khoang_cach_binh_phuong(p, hop) < 1e-10
+                            for hop in self.ban_do.cac_hop_vat_can_met)}
+        cu = td.theo_doi_chan_tuyen
+        td.theo_doi_chan_tuyen = {o: cu.get(o, self.luc_giay) for o in cac_o}
+        if not cac_o or self.luc_giay < td.luc_thu_lai:
+            return False
+        if self.luc_giay - min(td.theo_doi_chan_tuyen.values()) < self.CHO_TRUOC_KHI_TIM_LAI_GIAY:
+            return False
+        diem_moi = [p for p in diem_can if not any(
+            _khoang_cach_binh_phuong(p, hop) < 1e-10 for hop in self.ban_do.cac_hop_vat_can_met)]
+        td.luc_thu_lai = self.luc_giay + 2.5
+        return self._tim_lai_tuyen(xe, td, diem_moi, duoc_phep)
+
     def _thoat_ket(self, xe, cac_tia, duoc_phep, lenh_dwa):
         ma = xe.ma_xe
         td = self.quan_ly_doi_xe._tien_do[ma]
@@ -228,6 +255,7 @@ class MoPhongKho:
                 or any(self.quan_ly_doi_xe.quan_ly_nut.co_quyen(ma, luot.ma_nut) for luot in td.cac_luot_qua)):
             td.luc_bi_chan = None
             td.diem_bat_dau_lui = None
+            td.theo_doi_chan_tuyen.clear()
             return None
         if (td.diem_bat_dau_lui is not None and xe.van_toc_tien_m_s >= 0.0
                 and lenh_dwa["co_quy_dao"] and lenh_dwa["van_toc_tien_m_s"] > 0.0):
@@ -244,6 +272,9 @@ class MoPhongKho:
         can_cho = (self.luc_giay - td.luc_bi_chan < self.CHO_TRUOC_KHI_TIM_LAI_GIAY
                    or self.luc_giay < td.luc_thu_lai)
         if td.diem_bat_dau_lui is None and can_cho and not td.cho_loi_thong:
+            if td.giai_doan in ("vao_tram", "den_lay", "ve_bai", "roi_tram") and self._thu_doi_tuyen_bi_chan(xe, td, cac_tia, duoc_phep):
+                xe.diem_nham_met = None
+                return 0.0, 0.0
             return None
         diem_can, _, _ = xe.dieu_khien._du_lieu_lidar(xe, cac_tia)
         diem_can_dong = [diem for diem in diem_can
@@ -367,6 +398,7 @@ class MoPhongKho:
             if not dang_nhuong:
                 lenh_thoat = self._thoat_ket(xe, cac_tia, duoc_phep, ket_qua)
             else:
+                td.theo_doi_chan_tuyen.clear()
                 td.luc_bi_chan = None
             if lenh_thoat is not None:
                 xe.cung_an_toan = []

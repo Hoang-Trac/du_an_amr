@@ -131,11 +131,16 @@ class LapTuyenASao:
         tram_sau = self._tram_theo_o.get(tiep_theo)
         if tram_dau == tram_sau:
             return True
-        if tram_dau is not None and tiep_theo not in self._o_ra_theo_tram[tram_dau]:
-            return False
-        if tram_sau is not None:
-            return tram_sau in tram_duoc_phep and dau in self._o_cho_theo_tram[tram_sau]
-        return True
+        return tram_sau is None or tram_sau in tram_duoc_phep
+
+    def tuyen_den_tram(self, dau, ma_tram, o_cam=()):
+        tot_nhat = None
+        for o, ma in self._tram_theo_o.items():
+            if ma == ma_tram:
+                tuyen = self.tim_duong(dau, o, o_cam_them=o_cam)
+                if tuyen and (tot_nhat is None or tuyen["quang_duong_met"] < tot_nhat["quang_duong_met"]):
+                    tot_nhat = tuyen
+        return tot_nhat
 
     def _dung_lan(self, dau, tiep_theo):
         # Cho xe nối trực tiếp từ ô kề tới tâm của điểm lấy đang phục vụ.
